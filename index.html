@@ -102,10 +102,16 @@ for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = TX0 + i * 
     const w = 1 - sstep(0, 0.9, d), k = j * NX + i; TH[k] = Math.min(TH[k], TH[k] * (1 - w) + (BK.sill - 0.03) * w); YARD[k] = Math.max(YARD[k], 0.75 * w); } }
 const VANS = [[IT.pitches[0][0], IT.pitches[0][1], 0.02], [-5.4, 17.0, -0.03]];   // blue pickup on its pitch; white VW bus moved north-west of the old pitch
 for (const v of VANS) { v.push(hAt(v[0], v[1])); pad([v[0] - 1.3, v[0] + 1.3, v[1] - 2.8, v[1] + 2.8], v[3], 1.8, 0.8); }
-const CPC = [-5.3, 7.6];                                       // timber carport near the tents, turned 90 degrees: built in a design frame (5.2 m along x, 4.6 m along z) and rotated about CPC
-const CPORT = [CPC[0] - 2.6, CPC[0] + 2.6, CPC[1] - 2.3, CPC[1] + 2.3], CPG = hAt(CPC[0], CPC[1]);
-const cpRect = r => [CPC[0] + (r[2] - CPC[1]), CPC[0] + (r[3] - CPC[1]), CPC[1] - (r[1] - CPC[0]), CPC[1] - (r[0] - CPC[0])];   // design rect -> world rect
-pad(cpRect(CPORT), CPG, 1.6, 0.9);
+const CPC = [-8.7, 8.0];                                       // timber carport west of the house at the forest edge; place and size (about 5 m x 10 m, long side along z) read off the aerial photo
+const CPORT = [CPC[0] - 2.5, CPC[0] + 2.5, CPC[1] - 5.0, CPC[1] + 5.0], CPG = hAt(CPC[0], CPC[1]);
+pad(CPORT, CPG, 1.6, 0.9);
+// the street (from the aerial photo): comes up from the south-west along the forest and ends in the yard south-west of the house; from there worn earth past the pitches to the carport
+const smoothLine = (P, n) => { const o = []; for (let i = 0; i < P.length - 1; i++) { const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)];
+  for (let k = 0; k < n; k++) { const t = k / n; o.push([0, 1].map(j => 0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t * t + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t * t * t))); } } o.push(P[P.length - 1]); return o; };
+const ROADP = smoothLine([[-41.6, 64.0], [-30.0, 56.8], [-17.8, 49.1], [-9.4, 39.7], [-4.4, 33.2], [-3.0, 28.6]], 6), ROADW = 1.75;
+{ const track = smoothLine([[-3.0, 28.6], [-4.6, 23.0], [-5.6, 16.0], [-5.6, 9.0]], 5);
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = TX0 + i * DX, z = TZ0 + j * DX; if (x > 4 || z < 2) continue; const k = j * NX + i, d = segDist(ROADP, x, z), t = segDist(track, x, z);
+    YARD[k] = Math.max(YARD[k], 1 - sstep(ROADW, ROADW + 0.9, d), 0.85 * (1 - sstep(0.9, 2.4, t))); } }
 // worn footpath: yard corner -> granary -> table -> deck
 { const path = [[5.5, 24.5], [7.6, 26.6], [HX - 1.6, HZ + 0.4], [HX + 0.2, HZ + 2.6], [TBL[0], TBL[1] + 1.2], [IT.deck[0] - 3.6, IT.deck[1] + 0.6]];
   for (let s = 0; s < path.length - 1; s++) for (let t = 0; t <= 1; t += 0.04) { const x = path[s][0] + (path[s + 1][0] - path[s][0]) * t + (vnoise(s * 3.1 + t * 4, 2) - 0.5) * 0.7, z = path[s][1] + (path[s + 1][1] - path[s][1]) * t + (vnoise(s * 5.7 + t * 4, 8) - 0.5) * 0.7; pad([x, x, z, z], null, 1.15, 0.8); } }
@@ -172,7 +178,7 @@ const PAL = {
   tentA: ['#e96c3d', '#ef8e68', '#d16a40'], tentB: ['#4090a9', '#76b0bd', '#4b8295'], tentC: ['#ebb43d', '#f1c770', '#d7a745'], tentD: ['#80a14b', '#a0b974', '#7d9651'],
   trunkEuc: ['#dbd0bb', '#e5d8c5', '#d1c4ad'], trunkPine: ['#6d4c3b', '#906e5c', '#614637'],
   leafEuc: ['#5f9d7c', '#90ba9c', '#6b9c82'], leafEuc2: ['#4a8a6c', '#7fae8e', '#5a8c74'], leafPine: ['#2f6d4b', '#609271', '#3d7256'], bush: ['#4f8c3d', '#87af6b', '#648f48'],
-  g1: ['#82bb4b', '#abcb7c', '#9db85a'], g2: ['#5e9d3d', '#91ba6c', '#7a9e4a'], g3: ['#dcc55b', '#e5d28c', '#dcbc5e'], g4: ['#a6cf5e', '#c3d994', '#b8c86a'], dirt: ['#ccab7a', '#dec6a2', '#ba9c70'], dirt2: ['#b39162', '#cfb58e', '#a5875e'],
+  g1: ['#82bb4b', '#abcb7c', '#9db85a'], g2: ['#5e9d3d', '#91ba6c', '#7a9e4a'], g3: ['#dcc55b', '#e5d28c', '#dcbc5e'], g4: ['#a6cf5e', '#c3d994', '#b8c86a'], dirt: ['#ccab7a', '#dec6a2', '#ba9c70'], dirt2: ['#b39162', '#cfb58e', '#a5875e'], road: ['#b3b5b8', '#c3c8cf', '#a4a6a6'], road2: ['#9a9da1', '#a9b0ba', '#8e9092'],
   heather: ['#b364c7', '#c99cd8', '#9e5caa'], gorse: ['#f6d12f', '#f4db6c', '#e5bd33'], daisy: ['#ffffff', '#fffaf0', '#f4eddf'],
   boar: ['#6e4c36', '#8e7058', '#76583f'], boarDark: ['#3b2a20', '#614c42', '#3b2d27'], boarMid: ['#5e412f', '#7c5f4b', '#634833'], boarBelly: ['#9a7656', '#b89b80', '#977659'], blush: ['#e58f7a', '#eeab9a', '#d28470'], straw: ['#e0bd52', '#ecd38a', '#d4ad4f'], snout: ['#c28c7c', '#d5a797', '#b28172'], ivory: ['#fff6e0', '#fff8e8', '#f6ecd6'], black: ['#17141c', '#3a3238', '#1b171c'],
   piglet: ['#bb8b5b', '#d1a87e', '#af8153'], stripe: ['#f1ddb0', '#f6e7c6', '#e7d1a2'],
@@ -373,6 +379,8 @@ function paintGround(si) {
     a = ink ? (a > 0.5 ? 1 : 0) : soft ? sstep(0.25, 0.75, a) : sstep(0.4, 0.6, a) * 0.92; const u = ink ? (N2[nk] > 0.56 ? 1 : 0) : sstep(0.45, 0.65, N2[nk]);
     md.data[q] = c1[0] + (c2[0] - c1[0]) * u; md.data[q + 1] = c1[1] + (c2[1] - c1[1]) * u; md.data[q + 2] = c1[2] + (c2[2] - c1[2]) * u; md.data[q + 3] = a * 255; }
   mg.putImageData(md, 0, 0); g.drawImage(mk, 0, 0);
+  { const line = (w, col, a, off) => { g.globalAlpha = a; g.strokeStyle = col; g.lineWidth = w * GPX; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); ROADP.forEach((q, n) => { const o = ROADP[Math.max(0, n - 1)], e = ROADP[Math.min(ROADP.length - 1, n + 1)], l = Math.hypot(e[0] - o[0], e[1] - o[1]) || 1, px = (q[0] - (e[1] - o[1]) / l * off - TX0) * GPX, py = (q[1] + (e[0] - o[0]) / l * off - TZ0) * GPZ; n ? g.lineTo(px, py) : g.moveTo(px, py); }); g.stroke(); };
+    line(ROADW * 2 + 0.5, P('dirt2'), ink ? 1 : 0.8, 0); line(ROADW * 2, P('road'), ink ? 1 : 0.95, 0); for (const o of [-0.8, 0.8]) line(0.42, P('road2'), ink ? 1 : 0.55, o); g.globalAlpha = 1; }
   const base = g.getImageData(0, 0, GS, GS).data;                      // grass tufts take their colour from here
   // drawn marks on top
   const W2C = (x, z) => [(x - TX0) * GPX, (z - TZ0) * GPZ];
@@ -577,8 +585,8 @@ const OV = { x0: 0.37, x1: 5.75, z0: 23.19, z1: 25.45, r: 1.1 }, ovRoof = z => 2
   for (let k = 0; k < 5; k++) { const a = (k + 0.5) / 5 * Math.PI / 2, x = OV.x1 - OV.r + (OV.r + 0.1) * Math.cos(a), z = OV.z1 - OV.r + (OV.r + 0.1) * Math.sin(a);
     FOL.push({ x, y: ovRoof(z) - 0.3 - 0.2 * (k % 2), z, sx: 0.2, sy: 0.34, sz: 0.2, rot: k * 2.3, type: 3, tone: 0.85, sway: 0.03 }); }
   SOLIDS.push([OV.x0, OV.x1, OV.z0, OV.z1]); }
-// ------------------------------------------------------------------ dry-stone wall along the south-west boundary: flat slate stones, knee to hip high, capped with flat stones
-const WALLP = [...OUTL.slice(-6), ...OUTL.slice(0, 10)];
+// ------------------------------------------------------------------ dry-stone wall along the south boundary towards the field (the red line in the user's aerial photo): flat slate stones, knee to hip high, capped with flat stones
+const WALLP = [...OUTL.slice(-23, -6).map(q => [Math.min(q[0], TX1 - 0.7), q[1]]), [7.4, 46.7]];
 { const S = []; for (let k = 0; k < WALLP.length - 1; k++) { const a = WALLP[k], b = WALLP[k + 1], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.4)); for (let i = 0; i < n; i++) S.push([a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]); }
   S.push(WALLP[WALLP.length - 1]);
   const P = S.map((p, i) => { const q = S[Math.min(i + 1, S.length - 1)], o = S[Math.max(i - 1, 0)], dx = q[0] - o[0], dz = q[1] - o[1], l = Math.hypot(dx, dz) || 1;
@@ -596,35 +604,27 @@ const WALLP = [...OUTL.slice(-6), ...OUTL.slice(0, 10)];
     for (const sd of [-1, 1]) for (let r = 0; r < 3; r++) { if (hs(10 + r + sd * 4) < 0.42) continue; const t = (r + 0.25 + 0.5 * hs(20 + r)) / 3.2, w = W0 + (W1 - W0) * t;
       stoneAt(KEYS[(hs(30 + r + sd) * 4.99) | 0], p.x + p.nx * (w + 0.01) * sd, p.g - 0.05 + (p.h + 0.05) * t, p.z + p.nz * (w + 0.01) * sd, 0.1, 0.06 + 0.08 * hs(40 + r), 0.22 + 0.3 * hs(50 + r), p.a, 0, 0); } }); }
 const wallDist = (x, z) => segDist(WALLP, x, z);
-// ------------------------------------------------------------------ timber carport near the tents (turned 90 degrees) with a tarp over it, a pickup and a small red car under it
-{ const [cx, cz] = CPC, rp = q => [cx + (q[2] - cz), q[1], cz - (q[0] - cx)], rn = n => [n[2], n[1], -n[0]], M90 = new THREE.Matrix4().makeTranslation(cx, 0, cz).multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2)).multiply(new THREE.Matrix4().makeTranslation(-cx, 0, -cz));
-  const B = { box: (k, x0, x1, y0, y1, z0, z1) => { const [a0, a1, b0, b1] = cpRect([x0, x1, z0, z1]); globalThis.__cpB.box(k, a0, a1, y0, y1, b0, b1); }, poly: (k, pts, o = {}) => globalThis.__cpB.poly(k, pts.map(rp), o.n ? Object.assign({}, o, { n: rn(o.n) }) : o),
-    slab: (k, pts, t) => globalThis.__cpB.slab(k, pts.map(rp), t), cyl: (k, a, b, ...r) => globalThis.__cpB.cyl(k, rp(a), rp(b), ...r), geo: (k, g, m, ...r) => globalThis.__cpB.geo(k, g, M90.clone().multiply(m), ...r) };
-  const SOLIDS = { push: (...rs) => rs.forEach(r => SOLIDS0.push(cpRect(r))) };
-  const [x0, x1, z0, z1] = CPORT, g = CPG, yA = g + 2.25, yB = g + 2.55, yr = x => yA + (yB - yA) * (x - x0) / (x1 - x0), xm = (x0 + x1) / 2;
-  for (const x of [x0 + 0.15, xm, x1 - 0.15]) { for (const z of [z0 + 0.15, z1 - 0.15]) { B.box('oldwood', x - 0.07, x + 0.07, g - 0.3, yr(x) - 0.14, z - 0.07, z + 0.07);
-      const dz = z < (z0 + z1) / 2 ? 1 : -1; B.cyl('oldwood', [x, yr(x) - 0.8, z], [x, yr(x) - 0.22, z + dz * 0.6], 0.04, 0.04, 5); SOLIDS.push([x - 0.1, x + 0.1, z - 0.1, z + 0.1]); }
-    B.box('oldwood', x - 0.08, x + 0.08, yr(x) - 0.32, yr(x) - 0.12, z0, z1); }
-  for (let z = z0 + 0.02; z < z1 - 0.05; z += 0.55) B.slab('wood', [[x0 - 0.2, yr(x0 - 0.2), z], [x1 + 0.25, yr(x1 + 0.25), z], [x1 + 0.25, yr(x1 + 0.25), z + 0.08], [x0 - 0.2, yr(x0 - 0.2), z + 0.08]], 0.12);
-  const tY = x => yr(x) + 0.03, sag = x => 0.07 * Math.sin(x * 2.6), fl = (x, dz) => (dz > 0 ? 1.0 : 0.45) + 0.55 * vnoise(x * 1.3, dz * 5 + 2), X = [x0 - 0.3, x0 + 1.3, xm - 0.2, x1 - 1.4, x1 + 0.3];
-  for (let i = 0; i < X.length - 1; i++) { const a = X[i], b = X[i + 1];
-    B.poly('canvas', [[a, tY(a) + sag(a), z0 - 0.25], [b, tY(b) + sag(b), z0 - 0.25], [b, tY(b) + sag(b), z1 + 0.25], [a, tY(a) + sag(a), z1 + 0.25]], { n: [0, 1, 0] });
-    for (const [z, dz] of [[z0 - 0.25, -1], [z1 + 0.25, 1]]) B.poly('canvas', [[a, tY(a) + sag(a), z], [b, tY(b) + sag(b), z], [b, tY(b) + sag(b) - fl(b, dz), z + dz * 0.15], [a, tY(a) + sag(a) - fl(a, dz), z + dz * 0.15]], { n: [0, 0, dz] }); }
-  // vehicles side by side under it (local -z = front)
-  const veh = (cx, cz, fn) => { const mm = new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(cx, g, cz), bx = (key, w, h, l, y, ox = 0, oz = 0) => B.geo(key, new THREE.BoxGeometry(w, h, l), mm.clone().multiply(new THREE.Matrix4().makeTranslation(ox, y, oz)));
-    fn(bx); return (ox, oz, r) => B.geo('tyre', new THREE.CylinderGeometry(r, r, 0.22, 14).rotateZ(Math.PI / 2), mm.clone().multiply(new THREE.Matrix4().makeTranslation(ox, r, oz))); };
-  const pz = z0 + 1.35, cz2 = z1 - 1.25;
-  const tp = veh(xm - 0.1, pz, bx => { bx('dark', 1.5, 0.28, 4.5, 0.55); bx('van', 1.8, 0.75, 1.75, 0.95, 0, -1.45); bx('van', 1.74, 0.62, 1.3, 1.62, 0, -1.4); bx('vanWin', 1.76, 0.4, 0.95, 1.62, 0, -1.45); bx('vanWin', 1.5, 0.42, 0.05, 1.6, 0, -2.06);
-    bx('wood', 1.9, 0.1, 2.85, 0.75, 0, 0.88); for (const s of [-1, 1]) bx('wood', 0.05, 0.38, 2.85, 0.99, s * 0.93, 0.88); bx('wood', 1.9, 0.38, 0.05, 0.99, 0, 2.29);
-    for (const y of [1.3, 1.55, 1.8]) { bx('wood', 1.9, 0.07, 0.05, y, 0, -0.55); for (const s of [-1, 1]) bx('wood', 0.05, 0.07, 2.85, y - 0.12, s * 0.93, 0.88); }
-    for (const s of [-1, 1]) { bx('wood', 0.07, 0.75, 0.07, 1.5, s * 0.93, -0.55); bx('wood', 0.07, 0.55, 0.07, 1.4, s * 0.93, 2.27); } });
-  for (const [ox, oz] of [[-0.82, -1.45], [0.82, -1.45], [-0.82, 1.35], [0.82, 1.35]]) tp(ox, oz, 0.33);
-  const tc = veh(xm + 0.2, cz2, bx => { bx('carRed', 1.62, 0.6, 3.7, 0.62); bx('carRed', 1.5, 0.52, 2.0, 1.17, 0, 0.3); bx('vanWin', 1.52, 0.36, 1.7, 1.18, 0, 0.25); bx('vanWin', 1.3, 0.36, 0.05, 1.16, 0, -0.72); bx('dark', 1.66, 0.14, 0.1, 0.42, 0, -1.86); });
-  for (const [ox, oz] of [[-0.72, -1.15], [0.72, -1.15], [-0.72, 1.15], [0.72, 1.15]]) tc(ox, oz, 0.3);
-  SOLIDS.push([xm - 0.1 - 2.4, xm - 0.1 + 2.4, pz - 1.0, pz + 1.0], [xm + 0.2 - 1.9, xm + 0.2 + 1.9, cz2 - 0.85, cz2 + 0.85]); }
+// ------------------------------------------------------------------ timber carport west of the house (aerial photo): posts, tie beams, rafters, a tarp over it; open to the yard side, nothing parked inside
+{ const [x0, x1, z0, z1] = CPORT, g = CPG, yW = g + 2.2, yE = g + 2.65, yr = x => yW + (yE - yW) * (x - x0) / (x1 - x0), NF = 5;
+  for (let i = 0; i < NF; i++) { const z = z0 + 0.15 + (z1 - z0 - 0.3) * i / (NF - 1);
+    for (const x of [x0 + 0.15, x1 - 0.15]) { B.box('oldwood', x - 0.07, x + 0.07, g - 0.3, yr(x) - 0.28, z - 0.07, z + 0.07); SOLIDS.push([x - 0.1, x + 0.1, z - 0.1, z + 0.1]);
+      const dx = x < CPC[0] ? 1 : -1; B.cyl('oldwood', [x, yr(x) - 1.0, z], [x + dx * 0.7, yr(x + dx * 0.7) - 0.26, z], 0.04, 0.04, 5); }
+    B.cyl('oldwood', [x0 + 0.1, yr(x0 + 0.1) - 0.2, z], [x1 - 0.1, yr(x1 - 0.1) - 0.2, z], 0.075, 0.075, 6); }
+  for (const x of [x0 + 0.15, x1 - 0.15]) B.box('oldwood', x - 0.08, x + 0.08, yr(x) - 0.3, yr(x) - 0.1, z0, z1);
+  for (let z = z0 + 0.04; z < z1 - 0.05; z += 0.62) B.slab('wood', [[x0 - 0.25, yr(x0 - 0.25), z], [x1 + 0.3, yr(x1 + 0.3), z], [x1 + 0.3, yr(x1 + 0.3), z + 0.08], [x0 - 0.25, yr(x0 - 0.25), z + 0.08]], 0.1);
+  const xa = x0 - 0.32, xb = x1 + 0.36, tY = (x, z) => yr(x) + 0.05 + 0.03 * Math.sin(z * 2.3), ZS = Array.from({ length: 11 }, (_, i) => z0 - 0.3 + (z1 - z0 + 0.6) * i / 10), fl = (z, k) => k + 0.5 * vnoise(z * 1.3, k * 7 + 2);
+  for (let i = 0; i < ZS.length - 1; i++) { const a = ZS[i], b = ZS[i + 1];
+    B.poly('canvas', [[xa, tY(xa, a), a], [xb, tY(xb, a), a], [xb, tY(xb, b), b], [xa, tY(xa, b), b]], { n: [0, 1, 0] });
+    B.poly('canvas', [[xa, tY(xa, a), a], [xa, tY(xa, b), b], [xa - 0.14, tY(xa, b) - fl(b, 0.9), b], [xa - 0.14, tY(xa, a) - fl(a, 0.9), a]], { n: [-1, 0, 0] });
+    B.poly('canvas', [[xb, tY(xb, a), a], [xb, tY(xb, b), b], [xb + 0.06, tY(xb, b) - fl(b, 0.12) * 0.5, b], [xb + 0.06, tY(xb, a) - fl(a, 0.12) * 0.5, a]], { n: [1, 0, 0] }); } }
 const nearItem = (x, z, d) => rdist(x, z, [HX - 1, HX + 1, HZ - 2, HZ + 2]) < d || Math.hypot(x - IT.deck[0], z - IT.deck[1]) < d + 3 || Math.hypot(x - IT.tent[0], z - IT.tent[1]) < d + 3 || SOLIDS.some(r => rdist(x, z, r) < d) || wallDist(x, z) < d + 0.4 || rdist(x, z, CPORT) < d;
 { const placed = []; let tries = 0;
-  while (placed.length < 64 && tries++ < 6000) { const x = R(TX0 + 3, TX1 - 3), z = R(TZ0 + 3, TZ1 - 3); if (inPoly(x, z) || (z > 36 && x > -6 && x < 52) || segDist(OUTL, x, z, true) < 1.8 || riverDist(x, z) < 2.6 || placed.some(p => Math.hypot(p[0] - x, p[1] - z) < 3.6)) continue; placed.push([x, z]); rnd() < 0.16 ? pine(x, z) : eucalyptus(x, z); }
+  // woods as in the aerial photo: west of the boundary and of the street, and on the stream side (a strip inside the boundary too); the field beyond the wall on the south side stays open
+  const FEDGE = [[-16.7, -35.6], [-7.6, -19.3], [-1.4, -12.4], [11.6, 0.0], [22.0, 4.5], [32.3, 8.7], [51.5, 20.4], [66.9, 28.2]];
+  const fedgeZ = x => { let k = 1; while (k < FEDGE.length - 1 && FEDGE[k][0] < x) k++; const a = FEDGE[k - 1], b = FEDGE[k]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); };
+  const isField = (x, z) => z > 47.5 - 0.289 * (x + 6) && (x + 0.4) * 0.63 + (z - 29.7) * 0.78 > 1.5;
+  const inWood = (x, z) => inPoly(x, z) ? (z < fedgeZ(x) - 1.5 && !(x > 18 && x < 42 && z > 2 && z < 24) && Math.hypot(x + 0.45, z + 23.15) > 2.5) : !isField(x, z);
+  while (placed.length < 104 && tries++ < 14000) { const x = R(TX0 + 3, TX1 - 3), z = R(TZ0 + 3, TZ1 - 3); if (!inWood(x, z) || segDist(OUTL, x, z, true) < 1.8 || segDist(ROADP, x, z) < ROADW + 1.6 || riverDist(x, z) < 2.6 || rdist(x, z, CPORT) < 2.5 || placed.some(p => Math.hypot(p[0] - x, p[1] - z) < 3.3)) continue; placed.push([x, z]); rnd() < 0.16 ? pine(x, z) : eucalyptus(x, z); }
   pine(0.2, 28.6); pine(-9.5, 33);
   let nb = 0; tries = 0; while (nb < 70 && tries++ < 5000) { const x = R(TX0 + 4, TX1 - 4), z = R(TZ0 + 4, TZ1 - 4); if (!inPoly(x, z) || yardAt(x, z) > 0.1 || nearItem(x, z, 2.5)) continue; const d = segDist(OUTL, x, z, true); if (d > 5 && rnd() > 0.1) continue; bush(x, z, rnd() < 0.55); nb++; }
   // heather cushions and loose flowers in the meadow
@@ -784,7 +784,11 @@ for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = TX0 + i * 
   if (x > 25.8 && x < 26.8 && Math.abs(z - 15) < 3.3) h = PITY - 0.04;
   const [rd, hr] = rillNear(x, z); if (rd < 0.9 && h > hr - 0.12) h = h + (hr - 0.12 - h) * (1 - sstep(0.35, 0.9, rd));
   TH2[k] = h; }
-carveRiver(TH2, false);
+const TH2P = TH2.slice(); carveRiver(TH2, false);
+// the stream runs 3 to 4 m past the pond and 3 m lower: its cut bank must not eat the pond. Keep the basin and a level rim, then a steep stone-faced dam down to the stream
+for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = TX0 + i * DX, z = TZ0 + j * DX; if (x < 24 || x > 43 || z < 3 || z > 25) continue; const d = pondD(x, z); if (d > 4.5) continue;
+  const k = j * NX + i, n = riverNear(x, z), emb = WL + 0.25 - 1.5 * Math.max(0, d - 1.1), cap = n ? n.wl + 0.05 + 3.2 * Math.max(0, n.d - n.hw - 0.25) : 1e9;
+  TH2[k] = d < 1.1 ? TH2P[k] : Math.max(TH2[k], Math.min(TH2P[k], emb, cap)); }
 // the overflow leaves the pond through a notch in the rim and only runs downhill to the stream
 const OVERY = (() => { const o = []; let y = WL - 0.03;
   for (let i = 0; i < OVER.length - 1; i++) for (let t = 0; t < 1 - 1e-6; t += 0.05) { const x = OVER[i][0] + (OVER[i + 1][0] - OVER[i][0]) * t, z = OVER[i][1] + (OVER[i + 1][1] - OVER[i][1]) * t; y = Math.min(y, samp(TH2, x, z) + 0.02); o.push([x, z, y]); }
@@ -835,14 +839,23 @@ const ACY = -3.7, AR = 1.95, ASP = 22.6 * Math.PI / 180;
     for (let i = 0; i < posts.length - 1; i++) { const a = posts[i], b = posts[i + 1]; B2.cyl('oldwood', [a, bridgeY(a) + 0.95, z], [b, bridgeY(b) + 0.95, z], 0.035, 0.035, 6); B2.cyl('oldwood', [a, bridgeY(a) + 0.5, z], [b, bridgeY(b) + 0.5, z], 0.02, 0.02, 5); } }
   for (const x of [33.0, 35.2]) for (const z of [12.3, 13.1]) B2.cyl('oldwood', [x, h2At(x, z) - 0.2, z], [x, bridgeY(x) - 0.12, z], 0.08, 0.08, 7); }
 
-// rill on its stone wall, waterfall lip, buried pipe with covers, intake with a sluice, overflow back to the stream
+// rill as a wooden flume on pole trestles, wooden spout for the waterfall, buried pipe with covers, intake with a sluice, overflow back to the stream
 const RIB = [], FALLFOOT = [];                          // water ribbons: [points, width, y offsets]; where the waterfall lands
-{ const s0 = LEATS[OPEN], pts = [];
+{ const s0 = LEATS[OPEN], pts = []; let prevP = null, lastK = 0;
+  const trestle = (x, z, dx, dz, hr, kk) => { const g = h2At(x, z), top = hr - 0.24; if (g > hr - 0.34) return; const lx = -dz, lz = dx;
+    for (const sd of [-1, 1]) { const o = 0.44 + 0.08 * hv(kk, sd, 42), bx = x + lx * sd * o, bz = z + lz * sd * o; B2.cyl('oldwood', [bx, h2At(bx, bz) - 0.3, bz], [x + lx * sd * 0.3, top + 0.12, z + lz * sd * 0.3], 0.065, 0.05, 6); }
+    B2.cyl('oldwood', [x - lx * 0.46, top - 0.03, z - lz * 0.46], [x + lx * 0.46, top - 0.03, z + lz * 0.46], 0.05, 0.05, 6);
+    if (hr - g > 1.0) B2.cyl('oldwood', [x - lx * 0.4, g + 0.3, z - lz * 0.4], [x + lx * 0.3, top - 0.2, z + lz * 0.3], 0.035, 0.035, 5); };
   for (let s = s0; s <= LEATL + 0.001; s += 0.35) { const [x, z, dx, dz] = leatAt(Math.min(s, LEATL)), hr = leatH(Math.min(s, LEATL)), phi = Math.atan2(-dz, dx), g = h2At(x, z);
-    bxR('stone', 0.4, 0.1, 0.64, x, hr - 0.17, z, phi); bxR('stone', 0.4, 0.32, 0.1, x, hr - 0.02, z, phi, 0.27); bxR('stone', 0.4, 0.32, 0.1, x, hr - 0.02, z, phi, -0.27);
-    if (g < hr - 0.25) { const top = hr - 0.22, bot = g - 0.35; bxR('stone', 0.4, top - bot, 0.6, x, (top + bot) / 2, z, phi); }
+    const kk = Math.round((s - s0) / 0.35);                                                 // wooden flume: floor board, two side boards, cleats and ties, on pole trestles where the ground falls away
+    bxR('oldwood', 0.37, 0.05, 0.5, x, hr - 0.15, z, phi); for (const sd of [-1, 1]) bxR('wood', 0.37, 0.3 + 0.03 * hv(kk, sd, 41), 0.045, x, hr - 0.02 + 0.015 * hv(kk, sd, 43), z, phi, sd * 0.255);
+    if (kk % 3 === 0) { for (const sd of [-1, 1]) bxR('oldwood', 0.07, 0.38, 0.03, x, hr - 0.03, z, phi, sd * 0.292); bxR('oldwood', 0.06, 0.05, 0.64, x, hr + 0.16, z, phi); }
+    if (kk % 4 === 0) trestle(x, z, dx, dz, hr, kk); lastK = kk;
+    if (prevP) for (const sd of [-1, 1]) B2.cyl('oldwood', [prevP[0] - prevP[3] * sd * 0.17, prevP[2] - 0.22, prevP[1] + prevP[4] * sd * 0.17], [x - dz * sd * 0.17, hr - 0.22, z + dx * sd * 0.17], 0.04, 0.04, 5); prevP = [x, z, hr, dz, dx];
     pts.push([x, hr - 0.07, z]); }
-  const [ex, ez, edx, edz] = leatAt(LEATL), eh = leatH(LEATL); bxR('slab', 0.5, 0.08, 0.6, ex + edx * 0.2, eh - 0.16, ez + edz * 0.2, Math.atan2(-edz, edx));
+  const [ex, ez, edx, edz] = leatAt(LEATL), eh = leatH(LEATL), ephi = Math.atan2(-edz, edx); if (lastK % 4) trestle(ex, ez, edx, edz, eh, 99);
+  bxR('oldwood', 0.42, 0.05, 0.44, ex + edx * 0.13, eh - 0.15, ez + edz * 0.13, ephi); for (const sd of [-1, 1]) bxR('wood', 0.42, 0.22, 0.04, ex + edx * 0.13, eh - 0.06, ez + edz * 0.13, ephi, sd * 0.22);
+  for (const [sd, o, r] of [[-1, 0.75, 0.42], [1, 0.95, 0.36], [1, 0.1, 0.3]]) { const x = ex + edx * (0.9 + o * 0.3) - edz * sd * (0.75 + o * 0.3), z = ez + edz * (0.9 + o * 0.3) + edx * sd * (0.75 + o * 0.3); B2.ball('rock', [x, Math.max(h2At(x, z), WL - 0.12) + r * 0.2, z], r * 1.25, r * 0.8, r, 1); }
   RIB.push({ pts, w: 0.42, speed: 1.1 });
   const fall = [], FH = eh - 0.07 - WL; for (let i = 0; i <= 28; i++) { const t = i / 28, o = 0.22 + Math.sqrt(2 * 0.8 * 0.8 * FH * t / 9.81) * 1.05; fall.push([ex + edx * o, eh - 0.07 - FH * t * t * (3 - 2 * t) * 0.35 - FH * t * 0.65, ez + edz * o]); }
   RIB.push({ pts: fall, w: 0.44, w1: 0.62, fall: true });
@@ -858,6 +871,9 @@ const RIB = [], FALLFOOT = [];                          // water ribbons: [point
   B2.box('stone', 36.85, 37.35, WL - 0.25, WL + 0.12, 15.1, 16.1);
   for (let i = 0; i < op.length; i += 2) for (const s of [-1, 1]) { const p = op[i], q = op[Math.min(i + 1, op.length - 1)], dx = q[0] - p[0], dz = q[2] - p[2], l = Math.hypot(dx, dz) || 1, x = p[0] - dz / l * 0.3 * s, z = p[2] + dx / l * 0.3 * s; B2.ball('rock', [x, h2At(x, z) + 0.05, z], 0.16, 0.1, 0.14, 0); } }
 // stones around the water, lilies
+{ const N = POND.length; for (let i = 0; i < N; i += 2) { const a = POND[(i + N - 1) % N], b = POND[(i + 1) % N], [x, z] = POND[i]; let nx = b[1] - a[1], nz = a[0] - b[0]; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l;
+    if (pondD(x + nx * 0.5, z + nz * 0.5) < 0) { nx = -nx; nz = -nz; } if (h2At(x + nx * 2.6, z + nz * 2.6) > WL - 0.7) continue;
+    for (const o of [1.25, 1.85, 2.5, 3.1]) { const px = x + nx * o + (hv(x, o, 31) - 0.5) * 0.6, pz = z + nz * o + (hv(z, o, 32) - 0.5) * 0.6, r = 0.3 + 0.3 * hv(px, pz, 33); if (riverDist(px, pz) < 1.3) continue; B2.ball('rock', [px, h2At(px, pz) + r * 0.12, pz], r * 1.3, r * 0.8, r * 1.1, 1); } } }
 { for (let i = 0; i < POND.length; i += 4) { const [x, z] = POND[i]; if (inR([27.5, 29.6, 11.6, 17.8], x, z) || inR([29.0, 38.0, 11.6, 13.8], x, z) || Math.hypot(x - 28.9, z - 9.8) < 1.2 || Math.hypot(x - 37.1, z - 15.6) < 1.0 || hv(x, z, 3) < 0.35) continue;
     const s = 0.25 + 0.3 * hv(x, z, 4); B2.ball('rock', [x, h2At(x, z) + s * 0.2, z], s * 1.3, s * 0.7, s, 1); }
   for (let i = 0; i < 40 && i < 400; i++) { const x = 33.4 + hv(i, 1, 5) * 3.4, z = 13.6 + hv(i, 2, 6) * 5.6; if (pondD(x, z) > -0.6 || inR(BRIDGE, x, z) || rdist(x, z, SWIM) < 0.6) continue;
