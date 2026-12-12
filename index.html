@@ -93,6 +93,8 @@ const TBL = [HX + 3.9, HZ - 0.4]; const TG = hAt(TBL[0], TBL[1]);
 pad([TBL[0] - 1.5, TBL[0] + 1.5, TBL[1] - 1.9, TBL[1] + 1.9], TG, 1.8, 1);
 const VANS = [[IT.pitches[0][0], IT.pitches[0][1], 0.02], [IT.pitches[3][0], IT.pitches[3][1], -0.03]];
 for (const v of VANS) { v.push(hAt(v[0], v[1])); pad([v[0] - 1.3, v[0] + 1.3, v[1] - 2.8, v[1] + 2.8], v[3], 1.8, 0.8); }
+const CPORT = [-7.9, -2.7, 26.7, 31.3], CPG = hAt(-5.3, 29);   // timber carport behind the house: levelled earth floor
+pad(CPORT, CPG, 1.6, 0.9);
 // worn footpath: yard corner -> granary -> table -> deck
 { const path = [[5.5, 24.5], [7.6, 26.6], [HX - 1.6, HZ + 0.4], [HX + 0.2, HZ + 2.6], [TBL[0], TBL[1] + 1.2], [IT.deck[0] - 3.6, IT.deck[1] + 0.6]];
   for (let s = 0; s < path.length - 1; s++) for (let t = 0; t <= 1; t += 0.04) { const x = path[s][0] + (path[s + 1][0] - path[s][0]) * t + (vnoise(s * 3.1 + t * 4, 2) - 0.5) * 0.7, z = path[s][1] + (path[s + 1][1] - path[s][1]) * t + (vnoise(s * 5.7 + t * 4, 8) - 0.5) * 0.7; pad([x, x, z, z], null, 1.15, 0.8); } }
@@ -155,7 +157,7 @@ const PAL = {
   stone: ['#9496a3', '#b9b1a8', '#85807d'], slab: ['#bcbdc6', '#d2cac0', '#a59f98'], oldwood: ['#8f5d3b', '#b38766', '#7e5538'], slate: ['#4d5068', '#807a8b', '#4d4c5a'], dark: ['#2a2433', '#5d4c54', '#2d2731'],
   wood: ['#cc9354', '#dbab7a', '#ba8552'], canvas: ['#f7f0e0', '#fcf4e5', '#f0e6d0'], metal: ['#9ba4ae', '#babdc3', '#8b9097'], bottle: ['#3f9a5a', '#7fb58f', '#4a8a5a'],
   suitA: ['#2c3046', '#4c4c66', '#303242'], suitB: ['#d3443d', '#e17360', '#ba483d'], suitC: ['#2f6fb0', '#6f9cc4', '#3f6a94'],
-  van: ['#f5f5f0', '#faf6ee', '#ece7da'], pickup: ['#2347b4', '#5a7cc9', '#2d4b93'], vanWin: ['#3d4b5d', '#6d7d8d', '#404b57'], tyre: ['#27252d', '#4b454d', '#2b282d'],
+  van: ['#f5f5f0', '#faf6ee', '#ece7da'], carRed: ['#b3262e', '#c9575a', '#9c3236'], pickup: ['#2347b4', '#5a7cc9', '#2d4b93'], vanWin: ['#3d4b5d', '#6d7d8d', '#404b57'], tyre: ['#27252d', '#4b454d', '#2b282d'],
   tentA: ['#e96c3d', '#ef8e68', '#d16a40'], tentB: ['#4090a9', '#76b0bd', '#4b8295'], tentC: ['#ebb43d', '#f1c770', '#d7a745'], tentD: ['#80a14b', '#a0b974', '#7d9651'],
   trunkEuc: ['#dbd0bb', '#e5d8c5', '#d1c4ad'], trunkPine: ['#6d4c3b', '#906e5c', '#614637'],
   leafEuc: ['#5f9d7c', '#90ba9c', '#6b9c82'], leafEuc2: ['#4a8a6c', '#7fae8e', '#5a8c74'], leafPine: ['#2f6d4b', '#609271', '#3d7256'], bush: ['#4f8c3d', '#87af6b', '#648f48'],
@@ -540,16 +542,69 @@ function pine(x, z) {
 }
 function bush(x, z, gorse) { const g = hAt(x, z), n = 3 + (rnd() * 3 | 0); for (let i = 0; i < n; i++) { const s = R(0.5, 1.0), bx = x + R(-0.8, 0.8), bz = z + R(-0.8, 0.8), by = hAt(bx, bz) + s * 0.45; FOL.push({ x: bx, y: by, z: bz, sx: s * 1.15, sy: s * 0.8, sz: s * 1.15, rot: R(0, 6), type: 3, tone: R(0.85, 1.12), sway: 0.05 });
     if (gorse) for (let q = 0; q < 16; q++) { const a = R(0, 6.28), e = R(0.15, 1.3); FLOW.push({ x: bx + Math.cos(a) * Math.cos(e) * s * 1.15, y: by + Math.sin(e) * s * 0.82, z: bz + Math.sin(a) * Math.cos(e) * s * 1.15, s: R(0.05, 0.085), type: 1 }); } } TRUNKS.push([x, z, 0.7]); }
-// ------------------------------------------------------------------ bread oven: stone dome against the storage's south wall (its mouth opens inside the storage)
-const OVX = 4.9, OVZ = 24.15, OVR = 0.95;
-B.cyl('stone', [OVX, -0.15, OVZ], [OVX, 0.55, OVZ], OVR + 0.05, OVR, 20, false);
-B.ball('stone', [OVX, 0.55, OVZ], OVR, 0.75, OVR, 2);
-B.cyl('slab', [OVX, 0.5, OVZ], [OVX, 0.6, OVZ], OVR + 0.08, OVR + 0.08, 20, false);
-SOLIDS.push([OVX - OVR - 0.05, OVX + OVR + 0.05, 23.19, OVZ + OVR + 0.05]);
-const nearItem = (x, z, d) => rdist(x, z, [HX - 1, HX + 1, HZ - 2, HZ + 2]) < d || Math.hypot(x - IT.deck[0], z - IT.deck[1]) < d + 3 || Math.hypot(x - IT.tent[0], z - IT.tent[1]) < d + 3 || SOLIDS.some(r => rdist(x, z, r) < d);
+// ------------------------------------------------------------------ bread oven: a low rubble-stone lean-to on the storage's south side, its roof carrying on
+// down from the storage roof, a stone chimney with a brick top, ivy over it (the oven mouth opens inside the storage)
+const OV = { x0: 0.37, x1: 5.75, z0: 23.19, z1: 25.45, r: 1.1 }, ovRoof = z => 2.42 - 0.42 * (z - 23.19);
+{ const fp = [[OV.x0, OV.z0], [OV.x1, OV.z0], [OV.x1, OV.z1 - OV.r]];
+  for (let k = 1; k < 8; k++) { const a = k / 8 * Math.PI / 2; fp.push([OV.x1 - OV.r + OV.r * Math.cos(a), OV.z1 - OV.r + OV.r * Math.sin(a)]); }
+  fp.push([OV.x1 - OV.r, OV.z1], [OV.x0, OV.z1]);
+  for (let i = 1; i < fp.length; i++) { const a = fp[i], b = fp[(i + 1) % fp.length];
+    B.poly('stone', [[a[0], -0.3, a[1]], [b[0], -0.3, b[1]], [b[0], ovRoof(b[1]) - 0.06, b[1]], [a[0], ovRoof(a[1]) - 0.06, a[1]]], { n: [b[1] - a[1], 0, a[0] - b[0]] }); }
+  const rx0 = OV.x0 - 0.25, rx1 = OV.x1 + 0.3, rz0 = 23.2, rz1 = OV.z1 + 0.35;
+  B.slab('roof', [[rx0, ovRoof(rz0), rz0], [rx1, ovRoof(rz0), rz0], [rx1, ovRoof(rz1), rz1], [rx0, ovRoof(rz1), rz1]], 0.07);
+  const cx = 4.55, cz = 24.0, ct = ovRoof(cz) + 0.95;
+  B.box('stone', cx - 0.27, cx + 0.27, 0.6, ct - 0.2, cz - 0.27, cz + 0.27); B.box('roofcap', cx - 0.29, cx + 0.29, ct - 0.2, ct, cz - 0.29, cz + 0.29); B.box('dark', cx - 0.12, cx + 0.12, ct - 0.1, ct + 0.005, cz - 0.12, cz + 0.12);
+  // ivy: mats on the roof, round the chimney, hanging over the round corner
+  [[4.15, 24.45, 0.55], [3.55, 24.95, 0.5], [2.85, 24.35, 0.45], [4.95, 24.95, 0.42], [1.25, 24.6, 0.5], [0.65, 25.25, 0.45], [4.55, 24.0, 0.42]].forEach(([x, z, s], k) =>
+    FOL.push({ x, y: ovRoof(z) + 0.05 + (k === 6 ? 0.55 : 0), z, sx: s, sy: s * (k === 6 ? 0.8 : 0.28), sz: s * 0.75, rot: k * 1.7, type: 3, tone: 0.82 + 0.03 * k, sway: 0.02 }));
+  for (let k = 0; k < 5; k++) { const a = (k + 0.5) / 5 * Math.PI / 2, x = OV.x1 - OV.r + (OV.r + 0.1) * Math.cos(a), z = OV.z1 - OV.r + (OV.r + 0.1) * Math.sin(a);
+    FOL.push({ x, y: ovRoof(z) - 0.3 - 0.2 * (k % 2), z, sx: 0.2, sy: 0.34, sz: 0.2, rot: k * 2.3, type: 3, tone: 0.85, sway: 0.03 }); }
+  SOLIDS.push([OV.x0, OV.x1, OV.z0, OV.z1]); }
+// ------------------------------------------------------------------ dry-stone wall along the west boundary: flat slate stones, knee to hip high, capped with flat stones
+const WALLP = [OUTL[OUTL.length - 1], ...OUTL.slice(0, 18)];
+{ const S = []; for (let k = 0; k < WALLP.length - 1; k++) { const a = WALLP[k], b = WALLP[k + 1], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.4)); for (let i = 0; i < n; i++) S.push([a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]); }
+  S.push(WALLP[WALLP.length - 1]);
+  const P = S.map((p, i) => { const q = S[Math.min(i + 1, S.length - 1)], o = S[Math.max(i - 1, 0)], dx = q[0] - o[0], dz = q[1] - o[1], l = Math.hypot(dx, dz) || 1;
+    return { x: p[0], z: p[1], nx: -dz / l, nz: dx / l, g: hAt(p[0], p[1]), h: 0.78 + 0.25 * vnoise(i * 0.05, 7.3) + 0.06 * vnoise(i * 0.5, 2.1), a: Math.atan2(dx, dz) }; });
+  const W0 = 0.34, W1 = 0.22;
+  for (let i = 0; i < P.length - 1; i++) { const p = P[i], q = P[i + 1];
+    for (const sd of [-1, 1]) B.poly('stone', [[p.x + p.nx * W0 * sd, p.g - 0.3, p.z + p.nz * W0 * sd], [q.x + q.nx * W0 * sd, q.g - 0.3, q.z + q.nz * W0 * sd], [q.x + q.nx * W1 * sd, q.g + q.h, q.z + q.nz * W1 * sd], [p.x + p.nx * W1 * sd, p.g + p.h, p.z + p.nz * W1 * sd]], { n: [p.nx * sd, 0.3, p.nz * sd] });
+    B.poly('stone', [[p.x - p.nx * W1, p.g + p.h, p.z - p.nz * W1], [p.x + p.nx * W1, p.g + p.h, p.z + p.nz * W1], [q.x + q.nx * W1, q.g + q.h, q.z + q.nz * W1], [q.x - q.nx * W1, q.g + q.h, q.z - q.nz * W1]], { n: [0, 1, 0] }); }
+  for (const [p, sd] of [[P[0], -1], [P[P.length - 1], 1]]) { const tx = -p.nz * sd, tz = p.nx * sd;
+    B.poly('stone', [[p.x - p.nx * W0, p.g - 0.3, p.z - p.nz * W0], [p.x + p.nx * W0, p.g - 0.3, p.z + p.nz * W0], [p.x + p.nx * W1, p.g + p.h, p.z + p.nz * W1], [p.x - p.nx * W1, p.g + p.h, p.z - p.nz * W1]], { n: [-tx, 0, -tz] }); }
+  const m = new THREE.Matrix4(), q4 = new THREE.Quaternion(), eu = new THREE.Euler(), KEYS = ['slab', 'stone', 'slate', 'slab', 'rock'];
+  const stoneAt = (key, x, y, z, w, h, l, yaw, tx, tz) => { eu.set(tx, yaw, tz, 'YXZ'); const g = new THREE.BoxGeometry(w, h, l); B.geo(key, g, m.compose(V3(x, y, z), q4.setFromEuler(eu), V3(1, 1, 1))); g.dispose(); };
+  P.forEach((p, i) => { const hs = j => vnoise(i * 0.77 + j * 13.1, j * 3.7 + i * 0.31), off = (hs(2) - 0.5) * 0.12;
+    stoneAt(KEYS[(hs(1) * 4.99) | 0], p.x + p.nx * off, p.g + p.h + 0.035, p.z + p.nz * off, 0.42 + 0.25 * hs(3), 0.07 + 0.06 * hs(4), 0.3 + 0.25 * hs(5), p.a + (hs(6) - 0.5) * 0.5, (hs(7) - 0.5) * 0.2, (hs(8) - 0.5) * 0.25);
+    for (const sd of [-1, 1]) for (let r = 0; r < 3; r++) { if (hs(10 + r + sd * 4) < 0.42) continue; const t = (r + 0.25 + 0.5 * hs(20 + r)) / 3.2, w = W0 + (W1 - W0) * t;
+      stoneAt(KEYS[(hs(30 + r + sd) * 4.99) | 0], p.x + p.nx * (w + 0.01) * sd, p.g - 0.05 + (p.h + 0.05) * t, p.z + p.nz * (w + 0.01) * sd, 0.1, 0.06 + 0.08 * hs(40 + r), 0.22 + 0.3 * hs(50 + r), p.a, 0, 0); } }); }
+const wallDist = (x, z) => segDist(WALLP, x, z);
+// ------------------------------------------------------------------ timber carport behind the house with a tarp over it, a pickup and a small red car under it
+{ const [x0, x1, z0, z1] = CPORT, g = CPG, yA = g + 2.25, yB = g + 2.55, yr = x => yA + (yB - yA) * (x - x0) / (x1 - x0), xm = (x0 + x1) / 2;
+  for (const x of [x0 + 0.15, xm, x1 - 0.15]) { for (const z of [z0 + 0.15, z1 - 0.15]) { B.box('oldwood', x - 0.07, x + 0.07, g - 0.3, yr(x) - 0.14, z - 0.07, z + 0.07);
+      const dz = z < (z0 + z1) / 2 ? 1 : -1; B.cyl('oldwood', [x, yr(x) - 0.8, z], [x, yr(x) - 0.22, z + dz * 0.6], 0.04, 0.04, 5); SOLIDS.push([x - 0.1, x + 0.1, z - 0.1, z + 0.1]); }
+    B.box('oldwood', x - 0.08, x + 0.08, yr(x) - 0.32, yr(x) - 0.12, z0, z1); }
+  for (let z = z0 + 0.02; z < z1 - 0.05; z += 0.55) B.slab('wood', [[x0 - 0.2, yr(x0 - 0.2), z], [x1 + 0.25, yr(x1 + 0.25), z], [x1 + 0.25, yr(x1 + 0.25), z + 0.08], [x0 - 0.2, yr(x0 - 0.2), z + 0.08]], 0.12);
+  const tY = x => yr(x) + 0.03, sag = x => 0.07 * Math.sin(x * 2.6), fl = (x, dz) => (dz > 0 ? 1.0 : 0.45) + 0.55 * vnoise(x * 1.3, dz * 5 + 2), X = [x0 - 0.3, x0 + 1.3, xm - 0.2, x1 - 1.4, x1 + 0.3];
+  for (let i = 0; i < X.length - 1; i++) { const a = X[i], b = X[i + 1];
+    B.poly('canvas', [[a, tY(a) + sag(a), z0 - 0.25], [b, tY(b) + sag(b), z0 - 0.25], [b, tY(b) + sag(b), z1 + 0.25], [a, tY(a) + sag(a), z1 + 0.25]], { n: [0, 1, 0] });
+    for (const [z, dz] of [[z0 - 0.25, -1], [z1 + 0.25, 1]]) B.poly('canvas', [[a, tY(a) + sag(a), z], [b, tY(b) + sag(b), z], [b, tY(b) + sag(b) - fl(b, dz), z + dz * 0.15], [a, tY(a) + sag(a) - fl(a, dz), z + dz * 0.15]], { n: [0, 0, dz] }); }
+  // vehicles nose to the slope, tail to the meadow (local -z = front, rotated so it points west)
+  const veh = (cx, cz, fn) => { const mm = new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(cx, g, cz), bx = (key, w, h, l, y, ox = 0, oz = 0) => B.geo(key, new THREE.BoxGeometry(w, h, l), mm.clone().multiply(new THREE.Matrix4().makeTranslation(ox, y, oz)));
+    fn(bx); return (ox, oz, r) => B.geo('tyre', new THREE.CylinderGeometry(r, r, 0.22, 14).rotateZ(Math.PI / 2), mm.clone().multiply(new THREE.Matrix4().makeTranslation(ox, r, oz))); };
+  const pz = z0 + 1.35, cz2 = z1 - 1.25;
+  const tp = veh(xm - 0.1, pz, bx => { bx('dark', 1.5, 0.28, 4.5, 0.55); bx('van', 1.8, 0.75, 1.75, 0.95, 0, -1.45); bx('van', 1.74, 0.62, 1.3, 1.62, 0, -1.4); bx('vanWin', 1.76, 0.4, 0.95, 1.62, 0, -1.45); bx('vanWin', 1.5, 0.42, 0.05, 1.6, 0, -2.06);
+    bx('wood', 1.9, 0.1, 2.85, 0.75, 0, 0.88); for (const s of [-1, 1]) bx('wood', 0.05, 0.38, 2.85, 0.99, s * 0.93, 0.88); bx('wood', 1.9, 0.38, 0.05, 0.99, 0, 2.29);
+    for (const y of [1.3, 1.55, 1.8]) { bx('wood', 1.9, 0.07, 0.05, y, 0, -0.55); for (const s of [-1, 1]) bx('wood', 0.05, 0.07, 2.85, y - 0.12, s * 0.93, 0.88); }
+    for (const s of [-1, 1]) { bx('wood', 0.07, 0.75, 0.07, 1.5, s * 0.93, -0.55); bx('wood', 0.07, 0.55, 0.07, 1.4, s * 0.93, 2.27); } });
+  for (const [ox, oz] of [[-0.82, -1.45], [0.82, -1.45], [-0.82, 1.35], [0.82, 1.35]]) tp(ox, oz, 0.33);
+  const tc = veh(xm + 0.2, cz2, bx => { bx('carRed', 1.62, 0.6, 3.7, 0.62); bx('carRed', 1.5, 0.52, 2.0, 1.17, 0, 0.3); bx('vanWin', 1.52, 0.36, 1.7, 1.18, 0, 0.25); bx('vanWin', 1.3, 0.36, 0.05, 1.16, 0, -0.72); bx('dark', 1.66, 0.14, 0.1, 0.42, 0, -1.86); });
+  for (const [ox, oz] of [[-0.72, -1.15], [0.72, -1.15], [-0.72, 1.15], [0.72, 1.15]]) tc(ox, oz, 0.3);
+  SOLIDS.push([xm - 0.1 - 2.4, xm - 0.1 + 2.4, pz - 1.0, pz + 1.0], [xm + 0.2 - 1.9, xm + 0.2 + 1.9, cz2 - 0.85, cz2 + 0.85]); }
+const nearItem = (x, z, d) => rdist(x, z, [HX - 1, HX + 1, HZ - 2, HZ + 2]) < d || Math.hypot(x - IT.deck[0], z - IT.deck[1]) < d + 3 || Math.hypot(x - IT.tent[0], z - IT.tent[1]) < d + 3 || SOLIDS.some(r => rdist(x, z, r) < d) || wallDist(x, z) < d + 0.4 || rdist(x, z, CPORT) < d;
 { const placed = []; let tries = 0;
   while (placed.length < 64 && tries++ < 6000) { const x = R(TX0 + 3, TX1 - 3), z = R(TZ0 + 3, TZ1 - 3); if (inPoly(x, z) || (z > 36 && x > -6 && x < 52) || segDist(OUTL, x, z, true) < 1.8 || riverDist(x, z) < 2.6 || placed.some(p => Math.hypot(p[0] - x, p[1] - z) < 3.6)) continue; placed.push([x, z]); rnd() < 0.16 ? pine(x, z) : eucalyptus(x, z); }
-  pine(HX - 7.4, HZ - 3.6); pine(-9.5, 33);
+  pine(0.2, 28.6); pine(-9.5, 33);
   let nb = 0; tries = 0; while (nb < 70 && tries++ < 5000) { const x = R(TX0 + 4, TX1 - 4), z = R(TZ0 + 4, TZ1 - 4); if (!inPoly(x, z) || yardAt(x, z) > 0.1 || nearItem(x, z, 2.5)) continue; const d = segDist(OUTL, x, z, true); if (d > 5 && rnd() > 0.1) continue; bush(x, z, rnd() < 0.55); nb++; }
   // heather cushions and loose flowers in the meadow
   for (let i = 0; i < 90; i++) { const x = R(CX - 40, CX + 40), z = R(CZ - 40, CZ + 40); if (!inPoly(x, z) || yardAt(x, z) > 0.15 || nearItem(x, z, 0.6)) continue; const n = 14 + (rnd() * 16 | 0), rad = R(0.5, 1.3); for (let q = 0; q < n; q++) { const a = R(0, 6.28), d = rad * Math.sqrt(rnd()), fx = x + Math.cos(a) * d, fz = z + Math.sin(a) * d; FLOW.push({ x: fx, y: hAt(fx, fz) + R(0.12, 0.3), z: fz, s: R(0.07, 0.13), type: 0 }); } }
@@ -601,7 +656,7 @@ function tuftGeo(nb, h0, h1, w, spread) {
 }
 const grassMat = grassMaterial(), GRASS = [];
 { const cells = new Map(), CELL = 12, put = (x, z, s, kind) => { const key = kind + ':' + Math.floor(x / CELL) + ':' + Math.floor(z / CELL); let a = cells.get(key); if (!a) cells.set(key, a = { kind, pts: [] }); a.pts.push(x, z, s, R(0.86, 1.14)); };
-  const blocked = (x, z) => SOLIDS.some(r => rdist(x, z, r) < 0.12) || riverDist(x, z) < 0.25 + (riverNear(x, z) || { hw: 0 }).hw;
+  const blocked = (x, z) => SOLIDS.some(r => rdist(x, z, r) < 0.12) || wallDist(x, z) < 0.42 || riverDist(x, z) < 0.25 + (riverNear(x, z) || { hw: 0 }).hw;
   for (let i = 0; i < 82000; i++) { const r = 47 * Math.sqrt(rnd()), a = rnd() * 6.2832, x = CX + Math.cos(a) * r, z = CZ + Math.sin(a) * r;
     if (x < TX0 + 1 || x > TX1 - 1 || z < TZ0 + 1 || z > TZ1 - 1 || rnd() < 0.7 * sstep(26, 47, r) || yardAt(x, z) > 0.3 + rnd() * 0.3 || blocked(x, z)) continue;
     put(x, z, (0.75 + 0.7 * fbm(x * 0.16, z * 0.16)) * R(0.8, 1.25), 0); }
