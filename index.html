@@ -50,7 +50,7 @@
 </div>
 <div id="plan" class="bar" role="group" aria-label="Plan"><button data-m="0" aria-pressed="true">Today</button><button data-m="1" aria-pressed="false" title="New design: sauna vault, swimming pond, waterfall, footbridge">New</button></div>
 <div id="tools" class="bar"><button id="bRun" aria-pressed="false">Run</button><button id="bZoom">Zoom out</button></div>
-<div id="hint"><span class="k">W A S D to walk · Shift to run · drag to look · wheel to zoom · N for new / today</span><span class="t">Stick to walk · drag to look · pinch to zoom</span></div>
+<div id="hint"><span class="k">W A S D to walk · Shift to run · drag to look · wheel to zoom · R to roll · N for new / today</span><span class="t">Stick to walk · drag to look · pinch to zoom</span></div>
 <div id="stick" aria-hidden="true"><i></i></div>
 <div id="err"></div>
 
@@ -135,7 +135,7 @@ const PAL = {
   leafEuc: ['#5f9d7c', '#90ba9c', '#6b9c82'], leafEuc2: ['#4a8a6c', '#7fae8e', '#5a8c74'], leafPine: ['#2f6d4b', '#609271', '#3d7256'], bush: ['#4f8c3d', '#87af6b', '#648f48'],
   g1: ['#82bb4b', '#abcb7c', '#9db85a'], g2: ['#5e9d3d', '#91ba6c', '#7a9e4a'], g3: ['#dcc55b', '#e5d28c', '#dcbc5e'], g4: ['#a6cf5e', '#c3d994', '#b8c86a'], dirt: ['#ccab7a', '#dec6a2', '#ba9c70'], dirt2: ['#b39162', '#cfb58e', '#a5875e'],
   heather: ['#b364c7', '#c99cd8', '#9e5caa'], gorse: ['#f6d12f', '#f4db6c', '#e5bd33'], daisy: ['#ffffff', '#fffaf0', '#f4eddf'],
-  boar: ['#6d513b', '#8e7058', '#76583f'], boarDark: ['#40302a', '#614c42', '#3b2d27'], snout: ['#c28c7c', '#d5a797', '#b28172'], ivory: ['#fff6e0', '#fff8e8', '#f6ecd6'], black: ['#17141c', '#3a3238', '#1b171c'],
+  boar: ['#6e4c36', '#8e7058', '#76583f'], boarDark: ['#3b2a20', '#614c42', '#3b2d27'], boarMid: ['#5e412f', '#7c5f4b', '#634833'], boarBelly: ['#9a7656', '#b89b80', '#977659'], blush: ['#e58f7a', '#eeab9a', '#d28470'], snout: ['#c28c7c', '#d5a797', '#b28172'], ivory: ['#fff6e0', '#fff8e8', '#f6ecd6'], black: ['#17141c', '#3a3238', '#1b171c'],
   piglet: ['#bb8b5b', '#d1a87e', '#af8153'], stripe: ['#f1ddb0', '#f6e7c6', '#e7d1a2'],
   water: ['#51b5db', '#a1d2de', '#619fb5'], pondDeep: ['#2f7fb0', '#6fa9bf', '#3c6f86'], glow: ['#ffd27a', '#ffe3ad', '#f5c27a'], rock: ['#9c9eaa', '#bfb8b2', '#8c8886'], cloud: ['#ffffff', '#fff5e8', '#fcefdf'], sea: ['#3193c8', '#93c2d3', '#5188a2'], smoke: ['#f3f3f3', '#f7ede1', '#e9e0d3'], gull: ['#ffffff', '#fffaf2', '#f7f0e4'],
   far1: ['#71b04d', '#a5c688', '#7e9c53'], far2: ['#3f8251', '#81ab8c', '#507c59'], far3: ['#a9cfe0', '#e6d6cc', '#c9b99a'],
@@ -728,28 +728,76 @@ function setMode(on) {
   if (on && !visitedNew) { visitedNew = true; Object.assign(boar, { x: 26.2, z: 21.2, yaw: -2.2 }); PIGS.forEach((p, i) => { p.x = boar.x - 1.2 - i * 0.5; p.z = boar.z + (i - 1) * 0.6; }); cam.yaw = 0.55; cam.pitch = 0.36; cam.tDist = 12; }
 }
 
-// ------------------------------------------------------------------ the jabalí family
+// ------------------------------------------------------------------ the jabalí family (after the character sketch: standing, sitting and chilling, rolling)
+const BGEO = {};
+const bgeo = () => BGEO.sph ? BGEO : Object.assign(BGEO, { sph: new THREE.SphereGeometry(1, 16, 12), cone: new THREE.ConeGeometry(1, 1, 8), cyl: new THREE.CylinderGeometry(1, 1, 1, 10), taper: new THREE.CylinderGeometry(0.6, 1, 1, 12), leg: new THREE.CylinderGeometry(1, 0.72, 1, 8) });
 function makeBoar(scale, piglet, id) {
-  const root = new THREE.Group(), legs = [], fur = M(piglet ? 'piglet' : 'boar'), dark = M('boarDark'), sph = makeBoar.sph || (makeBoar.sph = new THREE.SphereGeometry(1, 14, 10)), cone = makeBoar.cone || (makeBoar.cone = new THREE.ConeGeometry(1, 1, 8)), cyl = makeBoar.cyl || (makeBoar.cyl = new THREE.CylinderGeometry(1, 1, 1, 10));
-  const add = (geo, mat, s, p, r = [0, 0, 0], parent = root) => { const m = reg(new THREE.Mesh(geo, mat), { id }); m.scale.set(...s); m.position.set(...p); m.rotation.set(...r); parent.add(m); return m; };
-  const body = new THREE.Group(); root.add(body);
-  add(sph, fur, [0.27, 0.27, 0.50], [0, 0.50, 0.04], [0, 0, 0], body); add(sph, fur, [0.26, 0.30, 0.30], [0, 0.57, -0.22], [0, 0, 0], body);
-  if (piglet) for (const sx of [-0.14, 0, 0.14]) add(sph, M('stripe'), [0.035, 0.05, 0.4], [sx, 0.745 - Math.abs(sx) * 0.42, 0.0], [0, 0, 0], body); else for (const [bz, by] of [[-0.34, 0.875], [-0.22, 0.9], [-0.1, 0.875], [0.02, 0.83], [0.14, 0.8], [0.26, 0.77]]) add(cone, dark, [0.035, 0.1, 0.07], [0, by, bz], [-0.5, 0, 0], body);
-  const head = new THREE.Group(); head.position.set(0, 0.5, -0.5); body.add(head);
-  add(sph, fur, [0.19, 0.20, 0.25], [0, 0, -0.08], [0, 0, 0], head); add(cyl, fur, [0.085, 0.22, 0.085], [0, -0.06, -0.34], [Math.PI / 2, 0, 0], head); add(cyl, M('snout'), [0.088, 0.03, 0.088], [0, -0.06, -0.455], [Math.PI / 2, 0, 0], head);
-  for (const sx of [-1, 1]) { add(cone, dark, [0.06, 0.15, 0.04], [sx * 0.12, 0.22, -0.02], [-0.3, 0, -sx * 0.35], head); if (!piglet) add(cone, M('ivory'), [0.02, 0.09, 0.02], [sx * 0.075, -0.03, -0.38], [0.25, 0, -sx * 0.5], head); add(sph, M('black'), [0.024, 0.024, 0.024], [sx * 0.125, 0.06, -0.22], [0, 0, 0], head);
-    for (const sz of [-1, 1]) { const leg = new THREE.Group(); leg.position.set(sx * 0.15, 0.36, sz * 0.27 + 0.02); root.add(leg); legs.push({ leg, ph: sx * sz > 0 ? 0 : Math.PI }); add(cyl, dark, [0.05, 0.36, 0.05], [0, -0.18, 0], [0, 0, 0], leg); } }
-  const tail = add(cyl, dark, [0.014, 0.2, 0.014], [0, 0.55, 0.56], [0.9, 0, 0], body);
+  const { sph, cone, cyl, taper, leg: legGeo } = bgeo();
+  const root = new THREE.Group(), legs = [], fur = M(piglet ? 'piglet' : 'boar'), dark = M('boarDark'), mid = M(piglet ? 'piglet' : 'boarMid'), belly = M(piglet ? 'stripe' : 'boarBelly'), black = M('black');
+  const add = (geo, mat, s, p, r, parent) => { const m = reg(new THREE.Mesh(geo, mat), { id }); m.scale.set(...s); m.position.set(...p); if (r) m.rotation.set(...r); parent.add(m); return m; };
+  // rollG turns the boar onto its back, sitG tips it back onto its rump, body bobs while walking
+  const rollG = new THREE.Group(), sitG = new THREE.Group(), body = new THREE.Group(); root.add(rollG); rollG.add(sitG); sitG.add(body);
+  // body: heavy shoulders, slimmer rump, lighter belly, round haunches
+  add(sph, fur, [0.27, 0.33, 0.31], [0, 0.58, -0.19], 0, body);
+  add(sph, fur, [0.255, 0.28, 0.42], [0, 0.53, 0.06], 0, body);
+  add(sph, fur, [0.235, 0.25, 0.22], [0, 0.51, 0.31], 0, body);
+  add(sph, belly, [0.19, 0.1, 0.34], [0, 0.33, 0.0], 0, body);
+  for (const sx of [-1, 1]) add(sph, mid, [0.1, 0.19, 0.17], [sx * 0.165, 0.5, 0.27], 0, body);
+  if (piglet) { for (const sx of [-0.16, -0.08, 0, 0.08, 0.16]) add(sph, M('stripe'), [0.026, 0.03, 0.27], [sx, 0.53 + 0.28 * Math.sqrt(1 - (sx / 0.255) ** 2) - 0.03, 0.06], [0, 0, -sx * 2.6], body); }
+  else { // bristle ridge along the spine, tallest over the shoulders
+    const top = z => z < -0.25 ? 0.86 + (z + 0.42) / 0.17 * 0.06 : z < -0.05 ? 0.92 - (z + 0.25) / 0.2 * 0.06 : z < 0.15 ? 0.86 - (z + 0.05) / 0.2 * 0.06 : 0.80 - (z - 0.15) / 0.15 * 0.03;
+    for (let i = 0; i < 11; i++) { const z = -0.42 + i * 0.065, s = 1.25 - Math.abs(z + 0.22) * 1.1; add(cone, dark, [0.04, 0.13 * s, 0.065], [(i % 2 ? 0.012 : -0.012), top(z) + 0.035 * s, z], [0.4, 0, 0], body); } }
+  // head: skull, heavy jowls, tapering snout with a pink disc, pointed ears, tusks, brows, blush
+  const head = new THREE.Group(); head.position.set(0, 0.6, -0.47); body.add(head); if (piglet) head.scale.setScalar(1.18);
+  add(sph, fur, [0.2, 0.21, 0.23], [0, 0.02, -0.02], 0, head);
+  add(sph, fur, [0.17, 0.15, 0.18], [0, -0.07, -0.1], 0, head);
+  add(taper, fur, [0.115, 0.26, 0.1], [0, -0.04, -0.27], [-Math.PI / 2, 0, 0], head);
+  add(cyl, M('snout'), [0.078, 0.03, 0.07], [0, -0.04, -0.405], [Math.PI / 2, 0, 0], head);
+  for (const sx of [-1, 1]) {
+    add(sph, black, [0.014, 0.02, 0.01], [sx * 0.028, -0.04, -0.422], 0, head);
+    add(sph, black, [0.026, 0.028, 0.024], [sx * 0.125, 0.07, -0.17], 0, head);
+    add(sph, M('white'), [0.009, 0.009, 0.009], [sx * 0.14, 0.085, -0.188], 0, head);
+    add(sph, M('blush'), [0.012, 0.045, 0.06], [sx * 0.168, -0.05, -0.1], 0, head);
+    add(cone, dark, [0.055, 0.17, 0.035], [sx * 0.1, 0.21, 0.03], [-0.15, 0, -sx * 0.3], head);
+    add(cone, M('snout'), [0.03, 0.1, 0.012], [sx * 0.1, 0.2, 0.0], [-0.15, 0, -sx * 0.3], head);
+    if (!piglet) { add(cone, M('ivory'), [0.02, 0.085, 0.02], [sx * 0.085, -0.085, -0.3], [0.35, 0, -sx * 0.35], head);
+      add(sph, dark, [0.05, 0.012, 0.022], [sx * 0.12, 0.112, -0.165], [0, 0, sx * 0.25], head);
+      add(cone, dark, [0.022, 0.07, 0.022], [sx * 0.06, -0.19, -0.06], [Math.PI, 0, 0], head); } }
+  if (!piglet) add(cone, dark, [0.022, 0.07, 0.022], [0, -0.2, -0.08], [Math.PI, 0, 0], head);
+  // legs: tapered, dark hooves; front pair a little thicker
+  let k = 0;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const leg = new THREE.Group(), w = sz < 0 ? 0.062 : 0.056; leg.position.set(sx * 0.15, 0.37, sz < 0 ? -0.22 : 0.27); body.add(leg);
+    legs.push({ leg, ph: sx * sz > 0 ? 0 : Math.PI, front: sz < 0, k: k++ }); add(legGeo, mid, [w, 0.32, w], [0, -0.16, 0], 0, leg); add(cyl, black, [w * 0.78, 0.06, w * 0.86], [0, -0.335, -0.005], 0, leg); }
+  // curly tail with a tuft
+  const tail = new THREE.Group(); tail.position.set(0, 0.66, 0.5); body.add(tail);
+  add(cyl, dark, [0.016, 0.2, 0.016], [0, -0.1, 0], 0, tail); add(cone, dark, [0.04, 0.08, 0.04], [0, -0.23, 0], [Math.PI, 0, 0], tail);
   root.scale.setScalar(scale); scene.add(root);
-  return { root, body, head, legs, tail, x: 0, z: 0, yaw: 0, phase: 0, speed: 0, scale };
+  return { root, rollG, sitG, body, head, legs, tail, piglet, x: 0, z: 0, yaw: 0, phase: 0, speed: 0, scale, idle: 0, sit: 0, roll: 0, rollUntil: 0 };
 }
 const boar = makeBoar(1.15, false, 230); Object.assign(boar, { x: HX + 2.2, z: HZ + 4.6, yaw: 2.6 });
-const PIGS = [0, 1, 2].map(i => { const p = makeBoar(0.46, true, 231 + i); p.x = boar.x + 1 + i * 0.6; p.z = boar.z + 1 + (i % 2) * 0.7; p.off = [(i - 1) * 0.55, 1.0 + i * 0.55]; return p; });
-function poseBoar(b, t, dt) { b.phase += b.speed * dt * (4.2 / b.scale); const amp = clamp(b.speed / 2.2, 0, 1.25) * 0.55; for (const L of b.legs) L.leg.rotation.x = Math.sin(b.phase + L.ph) * amp;
-  b.tail.rotation.z = Math.sin(t * 6.5 + b.scale * 9) * 0.5; b.body.position.y = Math.abs(Math.sin(b.phase)) * 0.03 * amp; b.head.rotation.x = b.speed < 0.1 ? 0.28 + Math.sin(t * 1.3 + b.scale * 20) * 0.22 : 0.05;
-  const [g, kind] = surf(b.x, b.z), f = 0.4 * b.scale, sl = surf(b.x - Math.sin(b.yaw) * f, b.z - Math.cos(b.yaw) * f)[0] - surf(b.x + Math.sin(b.yaw) * f, b.z + Math.cos(b.yaw) * f)[0];
+const PIGS = [0, 1, 2].map(i => { const p = makeBoar(0.46, true, 231 + i); p.pi = i; p.x = boar.x + 1 + i * 0.6; p.z = boar.z + 1 + (i % 2) * 0.7; p.off = [(i - 1) * 0.55, 1.0 + i * 0.55]; return p; });
+const _pv = new THREE.Vector3();
+const pivotG = (g, py, pz) => { _pv.set(0, py, pz).applyEuler(g.rotation); g.position.set(-_pv.x, py - _pv.y, pz - _pv.z); };
+function rollBoar() { if (boar.speed < 0.1 && surf(boar.x, boar.z)[1] === 0) { boar.rollUntil = time + 3.4; boar.idle = Math.max(boar.idle, 0.5); } }
+function poseBoar(b, t, dt) {
+  const [g, kind] = surf(b.x, b.z);
+  // standing still: sit down and chill after a moment; the adult rolls on its back now and then (or on R)
+  if (b.speed > 0.1 || kind === 1) { b.idle = 0; b.rollUntil = 0; } else b.idle += dt;
+  if (!b.piglet && kind === 0 && b.idle > 14 && !b.rollUntil) b.rollUntil = t + 3.4;
+  if (b.rollUntil && t > b.rollUntil) { b.rollUntil = 0; b.idle = 3; }
+  const rollT = b.rollUntil && kind === 0 ? 1 : 0, sitT = !rollT && kind !== 1 && b.idle > (b.piglet ? 3.5 : 2.5) ? 1 : 0, ease = 1 - Math.exp(-dt * (b.speed > 0.1 ? 12 : 3.2));
+  b.sit += (sitT - b.sit) * ease; b.roll += (rollT - b.roll) * ease;
+  b.phase += b.speed * dt * (4.2 / b.scale); const amp = clamp(b.speed / 2.2, 0, 1.25) * 0.55, walk = 1 - Math.max(b.sit, b.roll);
+  for (const L of b.legs) L.leg.rotation.x = Math.sin(b.phase + L.ph) * amp * walk + (L.front ? -0.5 : 1.07) * b.sit + Math.sin(t * 9 + L.ph * 1.7 + L.k) * 0.45 * b.roll;
+  b.tail.rotation.set(0.6, 0, Math.sin(t * (6.5 + 6 * b.roll) + b.scale * 9) * 0.5);
+  b.body.position.y = Math.abs(Math.sin(b.phase)) * 0.03 * amp * walk + Math.sin(t * 1.6) * 0.006 * b.sit;
+  b.head.rotation.x = b.speed < 0.1 ? (0.28 + Math.sin(t * 1.3 + b.scale * 20) * 0.22) * walk - 0.25 * b.sit + 0.35 * b.roll : 0.05;
+  b.head.rotation.y = Math.sin(t * 0.7 + b.scale * 5) * 0.25 * b.sit;
+  b.sitG.rotation.x = 0.5 * b.sit; pivotG(b.sitG, 0.3, 0.36); b.sitG.position.y -= 0.29 * b.sit;
+  b.rollG.rotation.z = b.roll * (Math.PI + Math.sin(t * 4.5) * 0.3); pivotG(b.rollG, 0.46, 0); b.rollG.position.y -= 0.2 * Math.sin(Math.min(1, b.roll) * Math.PI);
+  const f = 0.4 * b.scale, sl = surf(b.x - Math.sin(b.yaw) * f, b.z - Math.cos(b.yaw) * f)[0] - surf(b.x + Math.sin(b.yaw) * f, b.z + Math.cos(b.yaw) * f)[0];
   if (kind === 1) { b.root.position.set(b.x, WL - 0.5 * b.scale + Math.sin(t * 2.2 + b.scale * 7) * 0.025, b.z); b.root.rotation.set(-0.12, b.yaw, 0, 'YXZ'); b.head.rotation.x = -0.25; return; }
-  b.root.position.set(b.x, g, b.z); b.root.rotation.set(kind === 2 ? 0 : Math.atan2(sl, 2 * f), b.yaw, 0, 'YXZ'); }
+  b.root.position.set(b.x, g, b.z); b.root.rotation.set(kind === 2 ? 0 : Math.atan2(sl, 2 * f) * (1 - b.roll), b.yaw, 0, 'YXZ'); }
 function walkable(x, z, rad) { if (!inPoly(x, z) || x > TX1 - 6 || z > TZ1 - 6 || x < TX0 + 6 || z < TZ0 + 6) return false; for (const r of SOLIDS) if (rdist(x, z, r) < rad) return false; for (const t of TRUNKS) if (!t.hid && Math.hypot(x - t[0], z - t[1]) < t[2] + rad * 0.5) return false; if (NEW && newBlocked(x, z, rad)) return false; return true; }
 function moveTo(b, nx, nz, rad) { const ok = (x, z) => walkable(x, z, rad) && stepOK(b.x, b.z, x, z); if (ok(nx, nz)) { b.x = nx; b.z = nz; } else if (ok(nx, b.z)) b.x = nx; else if (ok(b.x, nz)) b.z = nz; }
 const turnTo = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * k; };
@@ -833,7 +881,7 @@ function applyStyle(si) {
 // ------------------------------------------------------------------ camera and input
 const cam = { yaw: 0.62, pitch: 0.25, dist: 15, tDist: 15 };
 const keys = new Set(); let stickV = [0, 0];
-addEventListener('keydown', e => { if (e.target.tagName === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return; keys.add(e.key.toLowerCase()); if ('123'.includes(e.key)) applyStyle(+e.key - 1); if (e.key === 'n' || e.key === 'N') setMode(!NEW); if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault(); });
+addEventListener('keydown', e => { if (e.target.tagName === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return; keys.add(e.key.toLowerCase()); if ('123'.includes(e.key)) applyStyle(+e.key - 1); if (e.key === 'n' || e.key === 'N') setMode(!NEW); if ((e.key === 'r' || e.key === 'R') && !e.repeat) rollBoar(); if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault(); });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());
 const ptrs = new Map(); let pinch = 0;
 canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; });
@@ -868,7 +916,7 @@ function frame(now) {
   if (il > 0.08) { ix /= Math.max(1, il); iy /= Math.max(1, il); const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), mx = fx * iy + Math.cos(cam.yaw) * ix, mz = fz * iy - Math.sin(cam.yaw) * ix; sp = (keys.has('shift') || runOn ? 5.6 : 2.4) * Math.min(1, il); hideHint();
     boar.yaw = turnTo(boar.yaw, Math.atan2(-mx, -mz), 1 - Math.exp(-dt * 9)); moveTo(boar, boar.x + mx * sp * dt, boar.z + mz * sp * dt, 0.42); }
   boar.speed = sp; poseBoar(boar, time, dt);
-  for (const p of PIGS) { const tx = boar.x + Math.sin(boar.yaw) * p.off[1] + Math.cos(boar.yaw) * p.off[0], tz = boar.z + Math.cos(boar.yaw) * p.off[1] - Math.sin(boar.yaw) * p.off[0], dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
+  for (const p of PIGS) { if (boar.rollUntil && !p.rollUntil && p.speed < 0.1 && p.idle > 0.6) p.rollUntil = boar.rollUntil + 0.25 * p.pi; const tx = boar.x + Math.sin(boar.yaw) * p.off[1] + Math.cos(boar.yaw) * p.off[0], tz = boar.z + Math.cos(boar.yaw) * p.off[1] - Math.sin(boar.yaw) * p.off[0], dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
     if (d > 0.25) { const v = Math.min(6.5, d * 2.6); p.speed = v; p.yaw = turnTo(p.yaw, Math.atan2(-dx, -dz), 1 - Math.exp(-dt * 10)); moveTo(p, p.x + dx / d * v * dt, p.z + dz / d * v * dt, 0.18); } else p.speed = 0; poseBoar(p, time, dt); }
   // camera
   cam.dist += (cam.tDist - cam.dist) * (1 - Math.exp(-dt * 6)); { const zl = cam.tDist < 14 ? 'Zoom out' : 'Zoom in'; if (bZoom.textContent !== zl) bZoom.textContent = zl; }
