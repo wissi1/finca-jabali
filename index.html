@@ -18,6 +18,7 @@
   button[aria-pressed="true"] { background: #2a2433; color: #fff8ea; }
   #styles { top: 10px; left: 50%; transform: translateX(-50%); }
   #tools { right: 10px; bottom: 10px; }
+  #acts { right: 10px; bottom: 58px; }
   #plan { top: 54px; left: 50%; transform: translateX(-50%); }
   #plan button[data-m="1"][aria-pressed="true"] { background: #c8452e; }
   #bRun { display: none; }
@@ -29,7 +30,7 @@
   #stick { position: fixed; left: 16px; bottom: 16px; width: 116px; height: 116px; border-radius: 50%; border: 2px solid rgba(42, 36, 51, .35); background: rgba(255, 251, 242, .4); display: none; touch-action: none; }
   #stick i { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px; border-radius: 50%; background: rgba(42, 36, 51, .6); pointer-events: none; }
   @media (pointer: coarse), (max-width: 700px) {
-    #stick, #bRun { display: block; }
+    #stick, #bRun { display: block; } #acts { bottom: 66px; }
     #hint { bottom: auto; top: 104px; font-size: 12px; } #hint .k { display: none; } #hint .t { display: inline; }
     button { padding: 12px 15px; font-size: 14px; }
   }
@@ -50,7 +51,8 @@
 </div>
 <div id="plan" class="bar" role="group" aria-label="Plan"><button data-m="0" aria-pressed="true">Today</button><button data-m="1" aria-pressed="false" title="New design: sauna vault, swimming pond, waterfall, footbridge">New</button></div>
 <div id="tools" class="bar"><button id="bRun" aria-pressed="false">Run</button><button id="bZoom">Zoom out</button></div>
-<div id="hint"><span class="k">W A S D to walk · Shift to run · drag to look · wheel to zoom · R to roll · N for new / today</span><span class="t">Stick to walk · drag to look · pinch to zoom</span></div>
+<div id="acts" class="bar" role="group" aria-label="Jabalí"><button id="bSit">Sit</button><button id="bRoll">Roll</button></div>
+<div id="hint"><span class="k">W A S D to walk · Shift to run · drag to look · wheel to zoom · C to sit · R to roll · N for new / today</span><span class="t">Stick to walk · drag to look · pinch to zoom</span></div>
 <div id="stick" aria-hidden="true"><i></i></div>
 <div id="err"></div>
 
@@ -158,7 +160,7 @@ const PAL = {
   leafEuc: ['#5f9d7c', '#90ba9c', '#6b9c82'], leafEuc2: ['#4a8a6c', '#7fae8e', '#5a8c74'], leafPine: ['#2f6d4b', '#609271', '#3d7256'], bush: ['#4f8c3d', '#87af6b', '#648f48'],
   g1: ['#82bb4b', '#abcb7c', '#9db85a'], g2: ['#5e9d3d', '#91ba6c', '#7a9e4a'], g3: ['#dcc55b', '#e5d28c', '#dcbc5e'], g4: ['#a6cf5e', '#c3d994', '#b8c86a'], dirt: ['#ccab7a', '#dec6a2', '#ba9c70'], dirt2: ['#b39162', '#cfb58e', '#a5875e'],
   heather: ['#b364c7', '#c99cd8', '#9e5caa'], gorse: ['#f6d12f', '#f4db6c', '#e5bd33'], daisy: ['#ffffff', '#fffaf0', '#f4eddf'],
-  boar: ['#6e4c36', '#8e7058', '#76583f'], boarDark: ['#3b2a20', '#614c42', '#3b2d27'], boarMid: ['#5e412f', '#7c5f4b', '#634833'], boarBelly: ['#9a7656', '#b89b80', '#977659'], blush: ['#e58f7a', '#eeab9a', '#d28470'], snout: ['#c28c7c', '#d5a797', '#b28172'], ivory: ['#fff6e0', '#fff8e8', '#f6ecd6'], black: ['#17141c', '#3a3238', '#1b171c'],
+  boar: ['#6e4c36', '#8e7058', '#76583f'], boarDark: ['#3b2a20', '#614c42', '#3b2d27'], boarMid: ['#5e412f', '#7c5f4b', '#634833'], boarBelly: ['#9a7656', '#b89b80', '#977659'], blush: ['#e58f7a', '#eeab9a', '#d28470'], straw: ['#e0bd52', '#ecd38a', '#d4ad4f'], snout: ['#c28c7c', '#d5a797', '#b28172'], ivory: ['#fff6e0', '#fff8e8', '#f6ecd6'], black: ['#17141c', '#3a3238', '#1b171c'],
   piglet: ['#bb8b5b', '#d1a87e', '#af8153'], stripe: ['#f1ddb0', '#f6e7c6', '#e7d1a2'],
   water: ['#51b5db', '#a1d2de', '#619fb5'], pondDeep: ['#2f7fb0', '#6fa9bf', '#3c6f86'], glow: ['#ffd27a', '#ffe3ad', '#f5c27a'], rock: ['#9c9eaa', '#bfb8b2', '#8c8886'], cloud: ['#ffffff', '#fff5e8', '#fcefdf'], sea: ['#3193c8', '#93c2d3', '#5188a2'], smoke: ['#f3f3f3', '#f7ede1', '#e9e0d3'], gull: ['#ffffff', '#fffaf2', '#f7f0e4'],
   far1: ['#71b04d', '#a5c688', '#7e9c53'], far2: ['#3f8251', '#81ab8c', '#507c59'], far3: ['#a9cfe0', '#e6d6cc', '#c9b99a'],
@@ -833,6 +835,9 @@ function makeBoar(scale, piglet, id) {
       add(sph, dark, [0.05, 0.012, 0.022], [sx * 0.12, 0.112, -0.165], [0, 0, sx * 0.25], head);
       add(cone, dark, [0.022, 0.07, 0.022], [sx * 0.06, -0.19, -0.06], [Math.PI, 0, 0], head); } }
   if (!piglet) add(cone, dark, [0.022, 0.07, 0.022], [0, -0.2, -0.08], [Math.PI, 0, 0], head);
+  // a straw to chew while sitting and chilling (shown only then)
+  let straw = null; if (!piglet) { straw = new THREE.Group(); straw.position.set(0.07, -0.11, -0.27); straw.rotation.set(-1.1, 0, -0.6); straw.visible = false; head.add(straw); const sm = M('straw');
+    add(cyl, sm, [0.012, 0.34, 0.012], [0, 0.17, 0], 0, straw); add(sph, sm, [0.024, 0.07, 0.024], [0, 0.37, 0], 0, straw); add(cone, sm, [0.016, 0.1, 0.005], [0.025, 0.27, 0], [0, 0, -0.6], straw); }
   // legs: tapered, dark hooves; front pair a little thicker
   let k = 0;
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const leg = new THREE.Group(), w = sz < 0 ? 0.062 : 0.056; leg.position.set(sx * 0.15, 0.37, sz < 0 ? -0.22 : 0.27); body.add(leg);
@@ -841,12 +846,13 @@ function makeBoar(scale, piglet, id) {
   const tail = new THREE.Group(); tail.position.set(0, 0.66, 0.5); body.add(tail);
   add(cyl, dark, [0.016, 0.2, 0.016], [0, -0.1, 0], 0, tail); add(cone, dark, [0.04, 0.08, 0.04], [0, -0.23, 0], [Math.PI, 0, 0], tail);
   root.scale.setScalar(scale); scene.add(root);
-  return { root, rollG, sitG, body, head, legs, tail, piglet, x: 0, z: 0, yaw: 0, phase: 0, speed: 0, scale, idle: 0, sit: 0, roll: 0, rollUntil: 0 };
+  return { root, rollG, sitG, body, head, legs, tail, straw, piglet, x: 0, z: 0, yaw: 0, phase: 0, speed: 0, scale, idle: 0, sit: 0, roll: 0, rollUntil: 0 };
 }
 const boar = makeBoar(1.15, false, 230); Object.assign(boar, { x: HX + 2.2, z: HZ + 4.6, yaw: 2.6 });
 const PIGS = [0, 1, 2].map(i => { const p = makeBoar(0.46, true, 231 + i); p.pi = i; p.x = boar.x + 1 + i * 0.6; p.z = boar.z + 1 + (i % 2) * 0.7; p.off = [(i - 1) * 0.55, 1.0 + i * 0.55]; return p; });
 const _pv = new THREE.Vector3();
 const pivotG = (g, py, pz) => { _pv.set(0, py, pz).applyEuler(g.rotation); g.position.set(-_pv.x, py - _pv.y, pz - _pv.z); };
+function sitBoar() { if (boar.speed < 0.1 && surf(boar.x, boar.z)[1] !== 1) { boar.rollUntil = 0; boar.idle = 2.6; for (const p of PIGS) if (p.speed < 0.1) { p.rollUntil = 0; p.idle = 3.6; } } }
 function rollBoar() { if (boar.speed < 0.1 && surf(boar.x, boar.z)[1] === 0) { boar.rollUntil = time + 3.4; boar.idle = Math.max(boar.idle, 0.5); } }
 function poseBoar(b, t, dt) {
   const [g, kind] = surf(b.x, b.z);
@@ -862,6 +868,7 @@ function poseBoar(b, t, dt) {
   b.body.position.y = Math.abs(Math.sin(b.phase)) * 0.03 * amp * walk + Math.sin(t * 1.6) * 0.006 * b.sit;
   b.head.rotation.x = b.speed < 0.1 ? (0.28 + Math.sin(t * 1.3 + b.scale * 20) * 0.22) * walk - 0.25 * b.sit + 0.35 * b.roll : 0.05;
   b.head.rotation.y = Math.sin(t * 0.7 + b.scale * 5) * 0.25 * b.sit;
+  if (b.straw) { b.straw.visible = b.sit > 0.4; b.straw.rotation.y = Math.sin(t * 2.6) * 0.18; }
   b.sitG.rotation.x = 0.5 * b.sit; pivotG(b.sitG, 0.3, 0.36); b.sitG.position.y -= 0.29 * b.sit;
   b.rollG.rotation.z = b.roll * (Math.PI + Math.sin(t * 4.5) * 0.3); pivotG(b.rollG, 0.46, 0); b.rollG.position.y -= 0.2 * Math.sin(Math.min(1, b.roll) * Math.PI);
   const f = 0.4 * b.scale, sl = surf(b.x - Math.sin(b.yaw) * f, b.z - Math.cos(b.yaw) * f)[0] - surf(b.x + Math.sin(b.yaw) * f, b.z + Math.cos(b.yaw) * f)[0];
@@ -950,7 +957,7 @@ function applyStyle(si) {
 // ------------------------------------------------------------------ camera and input
 const cam = { yaw: 0.62, pitch: 0.25, dist: 15, tDist: 15 };
 const keys = new Set(); let stickV = [0, 0];
-addEventListener('keydown', e => { if (e.target.tagName === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return; keys.add(e.key.toLowerCase()); if ('123'.includes(e.key)) applyStyle(+e.key - 1); if (e.key === 'n' || e.key === 'N') setMode(!NEW); if ((e.key === 'r' || e.key === 'R') && !e.repeat) rollBoar(); if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault(); });
+addEventListener('keydown', e => { if (e.target.tagName === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return; keys.add(e.key.toLowerCase()); if ('123'.includes(e.key)) applyStyle(+e.key - 1); if (e.key === 'n' || e.key === 'N') setMode(!NEW); if ((e.key === 'r' || e.key === 'R') && !e.repeat) rollBoar(); if ((e.key === 'c' || e.key === 'C') && !e.repeat) sitBoar(); if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault(); });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());
 const ptrs = new Map(); let pinch = 0;
 canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; });
@@ -961,6 +968,7 @@ canvas.addEventListener('pointermove', e => { const p = ptrs.get(e.pointerId); i
 const up = e => { ptrs.delete(e.pointerId); pinch = 0; }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
 canvas.addEventListener('wheel', e => { e.preventDefault(); cam.tDist = clamp(cam.tDist * Math.exp(e.deltaY * 0.0012), 2.2, 38); }, { passive: false });
 let runOn = false, hintOff = false; const bZoom = $('#bZoom'), hideHint = () => { if (!hintOff) { hintOff = true; setTimeout(() => $('#hint').classList.add('off'), 1800); } }; setTimeout(hideHint, 14000);
+$('#bSit').onclick = sitBoar; $('#bRoll').onclick = rollBoar;
 $('#bRun').onclick = e => { runOn = !runOn; e.currentTarget.setAttribute('aria-pressed', String(runOn)); };
 bZoom.onclick = () => { const out = cam.tDist < 14; cam.tDist = out ? 27 : 3.6; cam.pitch = out ? 0.5 : 0.22; };
 document.querySelectorAll('#styles button').forEach(b => b.onclick = () => applyStyle(+b.dataset.s));
