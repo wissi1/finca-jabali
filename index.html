@@ -91,10 +91,12 @@ const HG = hAt(HX, HZ);
 pad([HX - HW - 0.3, HX + HW + 0.3, HZ - HL - 0.3, HZ + HL + 0.3], HG, 1.8, 0.85);
 const TBL = [HX + 3.9, HZ - 0.4]; const TG = hAt(TBL[0], TBL[1]);
 pad([TBL[0] - 1.5, TBL[0] + 1.5, TBL[1] - 1.9, TBL[1] + 1.9], TG, 1.8, 1);
-const VANS = [[IT.pitches[0][0], IT.pitches[0][1], 0.02], [IT.pitches[3][0], IT.pitches[3][1], -0.03]];
+const VANS = [[IT.pitches[0][0], IT.pitches[0][1], 0.02], [-5.4, 17.0, -0.03]];   // blue pickup on its pitch; white VW bus moved north-west of the old pitch
 for (const v of VANS) { v.push(hAt(v[0], v[1])); pad([v[0] - 1.3, v[0] + 1.3, v[1] - 2.8, v[1] + 2.8], v[3], 1.8, 0.8); }
-const CPORT = [-7.9, -2.7, 26.7, 31.3], CPG = hAt(-5.3, 29);   // timber carport behind the house: levelled earth floor
-pad(CPORT, CPG, 1.6, 0.9);
+const CPC = [-5.3, 7.6];                                       // timber carport near the tents, turned 90 degrees: built in a design frame (5.2 m along x, 4.6 m along z) and rotated about CPC
+const CPORT = [CPC[0] - 2.6, CPC[0] + 2.6, CPC[1] - 2.3, CPC[1] + 2.3], CPG = hAt(CPC[0], CPC[1]);
+const cpRect = r => [CPC[0] + (r[2] - CPC[1]), CPC[0] + (r[3] - CPC[1]), CPC[1] - (r[1] - CPC[0]), CPC[1] - (r[0] - CPC[0])];   // design rect -> world rect
+pad(cpRect(CPORT), CPG, 1.6, 0.9);
 // worn footpath: yard corner -> granary -> table -> deck
 { const path = [[5.5, 24.5], [7.6, 26.6], [HX - 1.6, HZ + 0.4], [HX + 0.2, HZ + 2.6], [TBL[0], TBL[1] + 1.2], [IT.deck[0] - 3.6, IT.deck[1] + 0.6]];
   for (let s = 0; s < path.length - 1; s++) for (let t = 0; t <= 1; t += 0.04) { const x = path[s][0] + (path[s + 1][0] - path[s][0]) * t + (vnoise(s * 3.1 + t * 4, 2) - 0.5) * 0.7, z = path[s][1] + (path[s + 1][1] - path[s][1]) * t + (vnoise(s * 5.7 + t * 4, 8) - 0.5) * 0.7; pad([x, x, z, z], null, 1.15, 0.8); } }
@@ -389,7 +391,7 @@ const farRecolor = (() => {
 })();
 
 // ------------------------------------------------------------------ house
-const B = new Builder();
+const B = new Builder(); globalThis.__cpB = B;
 for (const [ax, s, ci, a, b0, b1, c0, c1] of D.faces) {
   const key = ci === 0 ? 'plaster' : 'interior';
   if (ax === 0) B.poly(key, [[a / 100, c0 / 100, b0 / 100], [a / 100, c0 / 100, b1 / 100], [a / 100, c1 / 100, b1 / 100], [a / 100, c1 / 100, b0 / 100]], { n: [s, 0, 0], uv: q => [q.z, q.y] });
@@ -423,7 +425,7 @@ for (const gl of D.glass) { const [x0, x1, z0, z1, y0, y1] = gl.map(v => v / 100
 for (const d of D.doors) { const [x0, x1, z0, z1, y0, y1] = d.map(v => v / 100); if (x1 - x0 < z1 - z0) { const xc = (x0 + x1) / 2; B.box('door', xc - 0.03, xc + 0.03, y0, y1, z0, z1); } else { const zc = (z0 + z1) / 2; B.box('door', x0, x1, y0, y1, zc - 0.03, zc + 0.03); } }
 
 // ------------------------------------------------------------------ granary (hórreo), long side along z
-const SOLIDS = D.envs.map(e => [e[0], e[1], e[2], e[3]]);       // things the jabalí cannot walk through
+const SOLIDS = D.envs.map(e => [e[0], e[1], e[2], e[3]]), SOLIDS0 = SOLIDS;       // things the jabalí cannot walk through
 { const y0 = HG - 0.4, yb = HG + 1.7, x0 = HX - HW, x1 = HX + HW, z0 = HZ - HL, z1 = HZ + HL;
   B.box('stone', x0, x1, y0, yb, z0, z1); B.box('slab', x0 - 0.22, x1 + 0.22, yb, yb + 0.12, z0 - 0.22, z1 + 0.22);
   const c0 = yb + 0.12, c1 = c0 + 1.55;
@@ -560,8 +562,8 @@ const OV = { x0: 0.37, x1: 5.75, z0: 23.19, z1: 25.45, r: 1.1 }, ovRoof = z => 2
   for (let k = 0; k < 5; k++) { const a = (k + 0.5) / 5 * Math.PI / 2, x = OV.x1 - OV.r + (OV.r + 0.1) * Math.cos(a), z = OV.z1 - OV.r + (OV.r + 0.1) * Math.sin(a);
     FOL.push({ x, y: ovRoof(z) - 0.3 - 0.2 * (k % 2), z, sx: 0.2, sy: 0.34, sz: 0.2, rot: k * 2.3, type: 3, tone: 0.85, sway: 0.03 }); }
   SOLIDS.push([OV.x0, OV.x1, OV.z0, OV.z1]); }
-// ------------------------------------------------------------------ dry-stone wall along the west boundary: flat slate stones, knee to hip high, capped with flat stones
-const WALLP = [OUTL[OUTL.length - 1], ...OUTL.slice(0, 18)];
+// ------------------------------------------------------------------ dry-stone wall along the south-west boundary: flat slate stones, knee to hip high, capped with flat stones
+const WALLP = [...OUTL.slice(-6), ...OUTL.slice(0, 10)];
 { const S = []; for (let k = 0; k < WALLP.length - 1; k++) { const a = WALLP[k], b = WALLP[k + 1], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.4)); for (let i = 0; i < n; i++) S.push([a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]); }
   S.push(WALLP[WALLP.length - 1]);
   const P = S.map((p, i) => { const q = S[Math.min(i + 1, S.length - 1)], o = S[Math.max(i - 1, 0)], dx = q[0] - o[0], dz = q[1] - o[1], l = Math.hypot(dx, dz) || 1;
@@ -579,8 +581,12 @@ const WALLP = [OUTL[OUTL.length - 1], ...OUTL.slice(0, 18)];
     for (const sd of [-1, 1]) for (let r = 0; r < 3; r++) { if (hs(10 + r + sd * 4) < 0.42) continue; const t = (r + 0.25 + 0.5 * hs(20 + r)) / 3.2, w = W0 + (W1 - W0) * t;
       stoneAt(KEYS[(hs(30 + r + sd) * 4.99) | 0], p.x + p.nx * (w + 0.01) * sd, p.g - 0.05 + (p.h + 0.05) * t, p.z + p.nz * (w + 0.01) * sd, 0.1, 0.06 + 0.08 * hs(40 + r), 0.22 + 0.3 * hs(50 + r), p.a, 0, 0); } }); }
 const wallDist = (x, z) => segDist(WALLP, x, z);
-// ------------------------------------------------------------------ timber carport behind the house with a tarp over it, a pickup and a small red car under it
-{ const [x0, x1, z0, z1] = CPORT, g = CPG, yA = g + 2.25, yB = g + 2.55, yr = x => yA + (yB - yA) * (x - x0) / (x1 - x0), xm = (x0 + x1) / 2;
+// ------------------------------------------------------------------ timber carport near the tents (turned 90 degrees) with a tarp over it, a pickup and a small red car under it
+{ const [cx, cz] = CPC, rp = q => [cx + (q[2] - cz), q[1], cz - (q[0] - cx)], rn = n => [n[2], n[1], -n[0]], M90 = new THREE.Matrix4().makeTranslation(cx, 0, cz).multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2)).multiply(new THREE.Matrix4().makeTranslation(-cx, 0, -cz));
+  const B = { box: (k, x0, x1, y0, y1, z0, z1) => { const [a0, a1, b0, b1] = cpRect([x0, x1, z0, z1]); globalThis.__cpB.box(k, a0, a1, y0, y1, b0, b1); }, poly: (k, pts, o = {}) => globalThis.__cpB.poly(k, pts.map(rp), o.n ? Object.assign({}, o, { n: rn(o.n) }) : o),
+    slab: (k, pts, t) => globalThis.__cpB.slab(k, pts.map(rp), t), cyl: (k, a, b, ...r) => globalThis.__cpB.cyl(k, rp(a), rp(b), ...r), geo: (k, g, m, ...r) => globalThis.__cpB.geo(k, g, M90.clone().multiply(m), ...r) };
+  const SOLIDS = { push: (...rs) => rs.forEach(r => SOLIDS0.push(cpRect(r))) };
+  const [x0, x1, z0, z1] = CPORT, g = CPG, yA = g + 2.25, yB = g + 2.55, yr = x => yA + (yB - yA) * (x - x0) / (x1 - x0), xm = (x0 + x1) / 2;
   for (const x of [x0 + 0.15, xm, x1 - 0.15]) { for (const z of [z0 + 0.15, z1 - 0.15]) { B.box('oldwood', x - 0.07, x + 0.07, g - 0.3, yr(x) - 0.14, z - 0.07, z + 0.07);
       const dz = z < (z0 + z1) / 2 ? 1 : -1; B.cyl('oldwood', [x, yr(x) - 0.8, z], [x, yr(x) - 0.22, z + dz * 0.6], 0.04, 0.04, 5); SOLIDS.push([x - 0.1, x + 0.1, z - 0.1, z + 0.1]); }
     B.box('oldwood', x - 0.08, x + 0.08, yr(x) - 0.32, yr(x) - 0.12, z0, z1); }
@@ -589,7 +595,7 @@ const wallDist = (x, z) => segDist(WALLP, x, z);
   for (let i = 0; i < X.length - 1; i++) { const a = X[i], b = X[i + 1];
     B.poly('canvas', [[a, tY(a) + sag(a), z0 - 0.25], [b, tY(b) + sag(b), z0 - 0.25], [b, tY(b) + sag(b), z1 + 0.25], [a, tY(a) + sag(a), z1 + 0.25]], { n: [0, 1, 0] });
     for (const [z, dz] of [[z0 - 0.25, -1], [z1 + 0.25, 1]]) B.poly('canvas', [[a, tY(a) + sag(a), z], [b, tY(b) + sag(b), z], [b, tY(b) + sag(b) - fl(b, dz), z + dz * 0.15], [a, tY(a) + sag(a) - fl(a, dz), z + dz * 0.15]], { n: [0, 0, dz] }); }
-  // vehicles nose to the slope, tail to the meadow (local -z = front, rotated so it points west)
+  // vehicles side by side under it (local -z = front)
   const veh = (cx, cz, fn) => { const mm = new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(cx, g, cz), bx = (key, w, h, l, y, ox = 0, oz = 0) => B.geo(key, new THREE.BoxGeometry(w, h, l), mm.clone().multiply(new THREE.Matrix4().makeTranslation(ox, y, oz)));
     fn(bx); return (ox, oz, r) => B.geo('tyre', new THREE.CylinderGeometry(r, r, 0.22, 14).rotateZ(Math.PI / 2), mm.clone().multiply(new THREE.Matrix4().makeTranslation(ox, r, oz))); };
   const pz = z0 + 1.35, cz2 = z1 - 1.25;
