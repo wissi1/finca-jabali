@@ -155,7 +155,7 @@ const PAL = {
   stone: ['#9496a3', '#b9b1a8', '#85807d'], slab: ['#bcbdc6', '#d2cac0', '#a59f98'], oldwood: ['#8f5d3b', '#b38766', '#7e5538'], slate: ['#4d5068', '#807a8b', '#4d4c5a'], dark: ['#2a2433', '#5d4c54', '#2d2731'],
   wood: ['#cc9354', '#dbab7a', '#ba8552'], canvas: ['#f7f0e0', '#fcf4e5', '#f0e6d0'], metal: ['#9ba4ae', '#babdc3', '#8b9097'], bottle: ['#3f9a5a', '#7fb58f', '#4a8a5a'],
   suitA: ['#2c3046', '#4c4c66', '#303242'], suitB: ['#d3443d', '#e17360', '#ba483d'], suitC: ['#2f6fb0', '#6f9cc4', '#3f6a94'],
-  van: ['#f5f5f0', '#faf6ee', '#ece7da'], vanWin: ['#3d4b5d', '#6d7d8d', '#404b57'], tyre: ['#27252d', '#4b454d', '#2b282d'],
+  van: ['#f5f5f0', '#faf6ee', '#ece7da'], pickup: ['#2347b4', '#5a7cc9', '#2d4b93'], vanWin: ['#3d4b5d', '#6d7d8d', '#404b57'], tyre: ['#27252d', '#4b454d', '#2b282d'],
   tentA: ['#e96c3d', '#ef8e68', '#d16a40'], tentB: ['#4090a9', '#76b0bd', '#4b8295'], tentC: ['#ebb43d', '#f1c770', '#d7a745'], tentD: ['#80a14b', '#a0b974', '#7d9651'],
   trunkEuc: ['#dbd0bb', '#e5d8c5', '#d1c4ad'], trunkPine: ['#6d4c3b', '#906e5c', '#614637'],
   leafEuc: ['#5f9d7c', '#90ba9c', '#6b9c82'], leafEuc2: ['#4a8a6c', '#7fae8e', '#5a8c74'], leafPine: ['#2f6d4b', '#609271', '#3d7256'], bush: ['#4f8c3d', '#87af6b', '#648f48'],
@@ -463,11 +463,58 @@ const LINE = { a: [HX - 1.6, 0, HZ + 2.9], b: [HX - 7.4, 0, HZ + 4.9] };
   const c = posts.map((p, i) => [p[0], dg + ph[i], p[1]]); B.poly('canvas', [c[0], c[1], c[2]], { n: [0, 1, 0] }); B.poly('canvas', [c[0], c[2], c[3]], { n: [0, 1, 0] });
   B.box('wood', dx0 + 2.2, dx0 + 4.0, dg + 0.7, dg + 0.76, dz0 + 1.5, dz0 + 2.3); for (const z of [dz0 + 0.95, dz0 + 2.55]) B.box('wood', dx0 + 2.2, dx0 + 4.0, dg + 0.38, dg + 0.44, z, z + 0.3);
   for (const x of [dx0 + 2.3, dx0 + 3.84]) { B.box('oldwood', x, x + 0.06, dg, dg + 0.7, dz0 + 1.55, dz0 + 2.25); for (const z of [dz0 + 0.98, dz0 + 2.58]) B.box('oldwood', x, x + 0.06, dg, dg + 0.38, z, z + 0.24); } }
-// camper vans on the pitches
-for (const [vx, vz, rot, vg] of VANS) { const m = new THREE.Matrix4().makeRotationY(rot).setPosition(vx, vg, vz), bx = (key, w, h, l, y, ox = 0, oz = 0) => B.geo(key, new THREE.BoxGeometry(w, h, l), m.clone().multiply(new THREE.Matrix4().makeTranslation(ox, y, oz)));
-  bx('van', 1.95, 1.0, 4.9, 0.95); bx('van', 1.9, 0.75, 4.0, 1.8, 0, 0.42); bx('vanWin', 1.97, 0.5, 3.2, 1.78, 0, 0.6); bx('vanWin', 1.7, 0.55, 0.06, 1.75, 0, -1.6); bx('tentA', 1.97, 0.1, 4.92, 0.9);
-  for (const [ox, oz] of [[-0.9, -1.55], [0.9, -1.55], [-0.9, 1.6], [0.9, 1.6]]) B.geo('tyre', new THREE.CylinderGeometry(0.34, 0.34, 0.24, 14).rotateZ(Math.PI / 2), m.clone().multiply(new THREE.Matrix4().makeTranslation(ox, 0.34, oz)));
-  SOLIDS.push([vx - 1.2, vx + 1.2, vz - 2.6, vz + 2.6]); }
+// vehicles on the pitches (from the photos): pitch 0 the blue double-cab pickup with an aluminium dropside bed, pitch 3 the white VW bus with the wooden roof deck
+// local frame: front towards -z, x across, y up from the ground; side profiles are drawn as [z, y] outlines and extruded across x
+VANS.forEach(([vx, vz, rot, vg], vi) => {
+  const m = new THREE.Matrix4().makeRotationY(rot).setPosition(vx, vg, vz);
+  const bx = (key, x0, x1, y0, y1, z0, z1) => B.geo(key, new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m.clone().multiply(new THREE.Matrix4().makeTranslation((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)));
+  const ext = (key, pts, x0, x1) => { const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], p[1]))), { depth: x1 - x0, bevelEnabled: false, curveSegments: 1 });
+    B.geo(key, g, m.clone().multiply(new THREE.Matrix4().set(0, 0, -1, x1, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1))); g.dispose(); };
+  const both = (f, a, b) => { f(-b, -a); f(a, b); };                                    // mirror a part to both sides
+  const arch = (zc, r, cy, yb) => { const a0 = Math.asin((yb - cy) / r), o = []; for (let k = 0; k <= 10; k++) { const a = Math.PI - a0 - (Math.PI - 2 * a0) * k / 10; o.push([zc + r * Math.cos(a), cy + r * Math.sin(a)]); } return o; };
+  const wheels = (zs, r, xw) => { for (const z of zs) for (const s of [-1, 1]) { const at = m.clone().multiply(new THREE.Matrix4().makeTranslation(s * xw, r, z));
+    B.geo('tyre', new THREE.CylinderGeometry(r, r, 0.24, 16).rotateZ(Math.PI / 2), at); B.geo('metal', new THREE.CylinderGeometry(r * 0.52, r * 0.52, 0.26, 12).rotateZ(Math.PI / 2), at); } };
+  if (vi === 0) {
+    // ---- blue double-cab pickup, dropside aluminium bed with headboard
+    const C = 'pickup', fz = -1.62, rz = 1.48, wr = 0.37;
+    ext(C, [[0.25, 0.42], [0.25, 1.1], [-1.42, 1.12], [-2.45, 1.03], [-2.62, 0.93], [-2.64, 0.56], [-2.55, 0.42], ...arch(fz, 0.47, wr, 0.42)], -0.88, 0.88);
+    ext('vanWin', [[-1.42, 1.11], [-0.93, 1.70], [0.15, 1.72], [0.22, 1.11]], -0.79, 0.79);        // cab glass
+    ext(C, [[-0.97, 1.69], [-0.9, 1.77], [0.15, 1.79], [0.17, 1.70]], -0.81, 0.81);                 // roof
+    both((a, b) => { ext(C, [[-1.42, 1.11], [-1.3, 1.11], [-0.85, 1.71], [-0.95, 1.71]], a, b);    // A, B and C pillars
+      ext(C, [[-0.44, 1.11], [-0.34, 1.11], [-0.34, 1.72], [-0.44, 1.72]], a, b); ext(C, [[0.06, 1.11], [0.22, 1.11], [0.15, 1.72], [0.03, 1.72]], a, b); }, 0.785, 0.805);
+    both((a, b) => { bx('dark', a, b, 0.5, 1.1, -1.37, -1.355); bx('dark', a, b, 0.5, 1.1, -0.40, -0.385); }, 0.88, 0.89);   // door seams, then mirrors
+    both((a, b) => bx('dark', a, b, 1.2, 1.32, -1.26, -1.14), 0.88, 1.0);
+    bx('dark', -0.9, 0.9, 0.40, 0.62, -2.72, -2.56); bx('dark', -0.55, 0.55, 0.66, 0.9, -2.665, -2.6);                                      // bumper, grille
+    both((a, b) => bx('frame', a, b, 0.72, 0.88, -2.66, -2.6), 0.6, 0.83);                                                                   // headlights
+    bx('dark', -0.45, 0.45, 0.42, 0.88, 0.25, 2.4); bx('metal', -0.93, 0.93, 0.88, 0.96, 0.38, 2.52);                                        // chassis, bed floor
+    both((a, b) => bx('metal', a, b, 0.96, 1.26, 0.38, 2.52), 0.89, 0.93); bx('metal', -0.93, 0.93, 0.96, 1.26, 2.48, 2.52);                 // dropsides, tailgate
+    bx('metal', -0.93, 0.93, 0.96, 1.02, 0.38, 0.44); both((a, b) => bx('metal', a, b, 1.02, 1.78, 0.38, 0.44), 0.86, 0.93);              // headboard frame
+    bx('metal', -0.93, 0.93, 1.72, 1.78, 0.38, 0.44); for (let y = 1.12; y < 1.7; y += 0.13) bx('dark', -0.86, 0.86, y, y + 0.025, 0.39, 0.43);
+    both((a, b) => { bx('dark', a, b, 0.80, 0.87, 1.02, 1.94); bx('suitB', a, b, 0.70, 0.84, 2.52, 2.55); }, 0.64, 0.92);                 // mudguards, tail lights
+    wheels([fz, rz], wr, 0.78);
+    SOLIDS.push([vx - 1.0, vx + 1.0, vz - 2.75, vz + 2.6]);
+  } else {
+    // ---- white VW bus: boxy body, raked windscreen, black bumpers and rub strip, ribbed roof with a hatch, wooden deck and rail on top
+    const C = 'van', fz = -1.42, rz = 1.48, wr = 0.34;
+    ext(C, [[2.32, 0.42], [2.34, 1.80], [2.25, 1.93], [-2.05, 1.93], [-2.2, 1.84], [-2.33, 1.08], [-2.36, 0.48], [-2.3, 0.42], ...arch(fz, 0.44, wr, 0.42), ...arch(rz, 0.44, wr, 0.42)], -0.92, 0.92);
+    for (const [z0, z1] of [[-1.3, -0.22], [-0.06, 1.04], [1.2, 2.16]]) ext('vanWin', [[z0, 1.12], [z1, 1.12], [z1, 1.76], [z0, 1.76]], -0.93, 0.93);   // side windows
+    ext('vanWin', [[-2.12, 1.12], [-1.46, 1.12], [-1.46, 1.76], [-2.0, 1.76]], -0.93, 0.93);                                                 // cab windows
+    ext('vanWin', [[-2.348, 1.12], [-2.218, 1.8], [-2.205, 1.8], [-2.335, 1.12]], -0.8, 0.8);                                                 // windscreen
+    bx('vanWin', -0.76, 0.76, 1.16, 1.72, 2.33, 2.352);                                                                                       // rear window
+    bx('dark', -0.78, 0.78, 0.86, 1.0, -2.372, -2.34); both((a, b) => bx('frame', a, b, 0.84, 1.0, -2.38, -2.35), 0.55, 0.82);           // grille band, headlights
+    bx('dark', -0.95, 0.95, 0.42, 0.6, -2.5, -2.3); bx('dark', -0.95, 0.95, 0.42, 0.6, 2.3, 2.48);                                         // bumpers
+    both((a, b) => { bx('dark', a, b, 1.02, 1.07, -2.3, 2.3); bx('dark', a, b, 0.48, 1.76, -1.39, -1.375); bx('dark', a, b, 0.48, 1.76, -0.15, -0.135); bx('dark', a, b, 0.48, 1.76, 1.11, 1.125); }, 0.92, 0.93);
+    both((a, b) => bx('suitB', a, b, 0.72, 0.96, 2.33, 2.355), 0.72, 0.9); both((a, b) => bx('dark', a, b, 1.3, 1.44, -2.0, -1.88), 0.92, 1.04);
+    for (const x of [-0.7, -0.35, 0, 0.35, 0.7]) bx(C, x - 0.04, x + 0.04, 1.93, 1.96, -1.95, 2.18);                                        // roof ribs
+    bx(C, -0.5, 0.5, 1.93, 1.99, -1.45, -0.55); bx('vanWin', -0.44, 0.44, 1.99, 2.08, -1.39, -0.61);                                        // roof hatch
+    for (const z of [-0.36, 0.9, 2.1]) bx('oldwood', -0.9, 0.9, 1.95, 2.02, z - 0.05, z + 0.05);                                            // deck joists
+    for (let x = -0.9; x < 0.89; x += 0.15) bx('wood', x + 0.008, x + 0.142, 2.02, 2.06, -0.42, 2.2);                                       // deck boards
+    both((a, b) => bx('dark', a, b, 2.06, 2.5, -0.40, -0.36), 0.84, 0.88); bx('dark', -0.88, 0.88, 2.47, 2.51, -0.40, -0.36);              // rail across the front of the deck
+    bx('dark', -0.88, -0.84, 2.06, 2.5, 2.12, 2.16); bx('dark', -0.88, -0.84, 2.47, 2.51, -0.40, 2.16);                                    // side rail
+    bx('tentC', -0.78, -0.36, 2.06, 2.2, -0.26, 0.16);                                                                                       // yellow cushion
+    wheels([fz, rz], wr, 0.8);
+    SOLIDS.push([vx - 1.0, vx + 1.0, vz - 2.55, vz + 2.55]);
+  } });
 // tents on the meadow
 [[-3.2, -1.2, 'tentA', 0.4], [0.4, 1.6, 'tentB', 1.1], [3.4, -0.8, 'tentC', 0.2], [-0.6, -2.6, 'tentD', 0.8]].forEach(([dx, dz, key, rot]) => { const x = IT.tent[0] + dx, z = IT.tent[1] + dz; B.geo(key, new THREE.ConeGeometry(1.35, 1.35, 4), new THREE.Matrix4().makeRotationY(rot).setPosition(x, hAt(x, z) + 0.62, z)); SOLIDS.push([x - 0.8, x + 0.8, z - 0.8, z + 0.8]); });
 
