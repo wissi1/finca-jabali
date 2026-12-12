@@ -92,14 +92,17 @@ pad([HX - HW - 0.3, HX + HW + 0.3, HZ - HL - 0.3, HZ + HL + 0.3], HG, 1.8, 0.85)
 const TBL = [HX + 3.9, HZ - 0.4]; const TG = hAt(TBL[0], TBL[1]);
 pad([TBL[0] - 1.5, TBL[0] + 1.5, TBL[1] - 1.9, TBL[1] + 1.9], TG, 1.8, 1);
 // back of the house (from the user's video): the uphill west gable of the west wing (x 0.89, z 12.83-19.47) is sunk into the slope,
-// the ground reaches just under the eaves (2.62 m), and a small dug-out leads down to a door into the attic (Dachstock)
-const BK = { x: 0.89, z0: 12.83, z1: 19.47, top: 2.35, dz0: 14.85, dz1: 15.8, sill: 1.95, dtop: 3.6 };
-for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = TX0 + i * DX, z = TZ0 + j * DX; if (x > BK.x + 0.3 || x < BK.x - 12) continue;
-  const fz = 1 - sstep(0, 1.6, Math.max(BK.z0 + 0.4 - z, 0, z - BK.z1 + 0.2)); if (fz <= 0) continue;
-  const h = BK.top - 0.3 * Math.max(0, BK.x - 0.15 - x) + 0.08 * (vnoise(x * 0.7, z * 0.7 + 4) - 0.5), k = j * NX + i; TH[k] = Math.max(TH[k], TH[k] + (h - TH[k]) * fz); }
-{ const r = [BK.x - 1.1, BK.x + 0.6, BK.dz0 - 0.15, BK.dz1 + 0.15];        // dug-out: only lowers the ground, never inside the house
-  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = TX0 + i * DX, z = TZ0 + j * DX, d = rdist(x, z, r); if (d > 0.9 || x > BK.x + 0.6) continue;
-    const w = 1 - sstep(0, 0.9, d), k = j * NX + i; TH[k] = Math.min(TH[k], TH[k] * (1 - w) + (BK.sill - 0.03) * w); YARD[k] = Math.max(YARD[k], 0.75 * w); } }
+// behind the house the ground stands almost as high as the eaves (the user's photo from the back): a grass bank along the west side of the wing and the storage.
+const BK = { x: 0.89, z0: 12.83, z1: 19.47, top: 2.35, dz0: 15.65, dz1: 16.45, sill: 1.95, dtop: 3.6 };
+// Between bank and gable runs a trench at the level of the attic door's sill; a low dry-stone wall holds the bank and turns the north-west corner (built further down, see lowWall)
+const bankX = z => z < 19.3 ? BK.x : 0.37;
+for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = TX0 + i * DX, z = TZ0 + j * DX, xw = bankX(z), dw = Math.max(0, xw - 0.15 - x); if (x > xw + 0.3 || x < xw - 14) continue;
+  const fz = 1 - Math.max(sstep(0, 1.6 + 0.5 * dw, BK.z0 - 0.9 - z), sstep(0, 0.7 + 0.6 * dw, z - 23.4)); if (fz <= 0) continue;
+  const top = z < 19.3 ? BK.top : Math.min(BK.top, 2.38 - 0.15 * (z - 19.33));          // along the storage the bank stays just under the low roof
+  const h = top - 0.07 * dw + 0.08 * (vnoise(x * 0.7, z * 0.7 + 4) - 0.5), k = j * NX + i; TH[k] = Math.max(TH[k], TH[k] + (h - TH[k]) * fz); }
+{ const r = [BK.x - 0.95, BK.x + 0.6, BK.z0 - 0.35, 17.3];        // the trench: only lowers the ground, never inside the house
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = TX0 + i * DX, z = TZ0 + j * DX, d = rdist(x, z, r); if (d > 0.6 || x > BK.x + 0.6) continue;
+    const w = 1 - sstep(0, 0.6, d), k = j * NX + i; TH[k] = Math.min(TH[k], TH[k] * (1 - w) + (BK.sill - 0.03) * w); YARD[k] = Math.max(YARD[k], 0.6 * w); } }
 const smoothLine = (P, n) => { const o = []; for (let i = 0; i < P.length - 1; i++) { const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)];
   for (let k = 0; k < n; k++) { const t = k / n; o.push([0, 1].map(j => 0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t * t + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t * t * t))); } } o.push(P[P.length - 1]); return o; };
 // the way from the street to the carport is a grass terrace (the user's words; mown grass in their video): a level strip along the slope, the vans stand on it
@@ -174,7 +177,7 @@ const STY = [
 ];
 const PAL = {
   white: ['#ffffff', '#ffffff', '#ffffff'], white2: ['#ffffff', '#ffffff', '#ffffff'], white3: ['#ffffff', '#ffffff', '#ffffff'],
-  plaster: ['#f1e7d1', '#f4e8d4', '#e9dcc4'], interior: ['#d9c7a6', '#e6d2b5', '#cdb896'], roof: ['#cf4a30', '#dc7150', '#b84c30'], roofcap: ['#a93a26', '#c75f43', '#96402a'],
+  plaster: ['#f1e7d1', '#f4e8d4', '#e9dcc4'], interior: ['#d9c7a6', '#e6d2b5', '#cdb896'], roof: ['#cf4a30', '#dc7150', '#b84c30'], fibre: ['#8d9098', '#a9a9ae', '#85847f'], roofcap: ['#a93a26', '#c75f43', '#96402a'],
   frame: ['#ffffff', '#fff9ef', '#f5eddc'], glass: ['#62aed0', '#a3cbd9', '#5d8598'], door: ['#7d4c2b', '#a36c45', '#6f462c'],
   stone: ['#9496a3', '#b9b1a8', '#85807d'], slab: ['#bcbdc6', '#d2cac0', '#a59f98'], oldwood: ['#8f5d3b', '#b38766', '#7e5538'], slate: ['#4d5068', '#807a8b', '#4d4c5a'], dark: ['#2a2433', '#5d4c54', '#2d2731'],
   wood: ['#cc9354', '#dbab7a', '#ba8552'], canvas: ['#f7f0e0', '#fcf4e5', '#f0e6d0'], metal: ['#9ba4ae', '#babdc3', '#8b9097'], bottle: ['#3f9a5a', '#7fb58f', '#4a8a5a'],
@@ -190,9 +193,9 @@ const PAL = {
   water: ['#51b5db', '#a1d2de', '#619fb5'], pondDeep: ['#2f7fb0', '#6fa9bf', '#3c6f86'], glow: ['#ffd27a', '#ffe3ad', '#f5c27a'], rock: ['#9c9eaa', '#bfb8b2', '#8c8886'], cloud: ['#ffffff', '#fff5e8', '#fcefdf'], sea: ['#3193c8', '#93c2d3', '#5188a2'], smoke: ['#f3f3f3', '#f7ede1', '#e9e0d3'], gull: ['#ffffff', '#fffaf2', '#f7f0e4'],
   far1: ['#71b04d', '#a5c688', '#7e9c53'], far2: ['#3f8251', '#81ab8c', '#507c59'], far3: ['#a9cfe0', '#e6d6cc', '#c9b99a'],
 };
-const TEXOF = { plaster: 'plaster', roof: 'roof', stone: 'stone', oldwood: 'wood', wood: 'wood', door: 'wood', slate: 'slate', trunkEuc: 'bark', trunkPine: 'bark', glass: 'glass', vanWin: 'glass' };
+const TEXOF = { plaster: 'plaster', roof: 'roof', fibre: 'roof', stone: 'stone', oldwood: 'wood', wood: 'wood', door: 'wood', slate: 'slate', trunkEuc: 'bark', trunkPine: 'bark', glass: 'glass', vanWin: 'glass' };
 const TILE = { plaster: [4, 4], roof: [1, 2.4], stone: [2, 2], wood: [0.62, 1.6], slate: [1.2, 1.2], bark: [1.2, 2.2], glass: [1.1, 1.3] };
-const DSIDE = { roof: 1, canvas: 1, suitA: 1, suitB: 1, suitC: 1, gull: 1, slate: 1, plaster: 1, interior: 1 };
+const DSIDE = { roof: 1, fibre: 1, canvas: 1, suitA: 1, suitB: 1, suitC: 1, gull: 1, slate: 1, plaster: 1, interior: 1 };
 
 // toon ramps (red channel is the light level for N·L from -1 to 1)
 const RAMPS = [0, 1, 2].map(si => {
@@ -414,8 +417,8 @@ const farRecolor = (() => {
 
 // ------------------------------------------------------------------ house
 const B = new Builder(); globalThis.__cpB = B;
-// one roof from the attic ridge down over the storage to the bread oven (the user's photos): RPL is its top surface, RUN the highest anything under it may reach
-const RT = 0.09, RZ0 = 16.15, RY0 = 4.52, RS = 0.3375, RPL = z => RY0 - RS * (z - RZ0), RUN = z => RPL(z) - RT - 0.012, RZAT = y => RZ0 + (RY0 - RT - 0.012 - y) / RS;
+// one roof from the attic ridge down over the storage to the bread oven (the user's photos): the wing's own pitch down to its south wall, from there flatter. RPL is its top surface, RUN the highest anything under it may reach
+const RT = 0.09, RZ0 = 16.15, RY0 = 4.52, RS = 0.572, RZK = 19.33, RYK = RY0 - RS * (RZK - RZ0), RS2 = 0.15, RPL = z => z < RZK ? RY0 - RS * (z - RZ0) : RYK - RS2 * (z - RZK), RUN = z => RPL(z) - RT - 0.012, RZAT = y => y >= RUN(RZK) ? RZ0 + (RY0 - RT - 0.012 - y) / RS : RZK + (RYK - RT - 0.012 - y) / RS2;
 function stFace(ax, s, key, a, b0, b1, c0, c1) {            // storage faces (metres): cut off whatever would stand above the roof's underside; true when handled here
   if (ax === 0) { if (!(a >= 0.3 && a <= 6.1 && b0 >= 19.3 && b1 <= 23.25)) return false; const t0 = Math.min(c1, RUN(b0)), t1 = Math.min(c1, RUN(b1)); if (t1 >= c1) return false; if (t0 <= c0 && t1 <= c0) return true;
     const zc = RZAT(c1), pts = [[a, c0, b0], [a, c0, b1], [a, Math.max(t1, c0), b1]]; if (t0 >= c1 && zc > b0) pts.push([a, c1, zc]); pts.push([a, Math.max(t0, c0), b0]); B.poly(key, pts, { n: [s, 0, 0], uv: q => [q.z, q.y] }); return true; }
@@ -440,23 +443,29 @@ function hipZ(x0, x1, z0, z1, eave, ridge, oh) { const hx = (x1 - x0) / 2, s = (
   B.slab('roof', [[Xa, E, Za], [Xb, E, Za], [xm, Rr, r0]], RT); B.slab('roof', [[Xa, E, Zb], [Xb, E, Zb], [xm, Rr, r1]], RT);
   B.cyl('roofcap', [xm, Rr + 0.01, r0], [xm, Rr + 0.01, r1], 0.1, 0.1, 6, false);
   for (const [cx, cz, rz] of [[Xa, Za, r0], [Xb, Za, r0], [Xa, Zb, r1], [Xb, Zb, r1]]) B.cyl('roofcap', [cx, E, cz], [xm, Rr + 0.01, rz], 0.08, 0.08, 6, false); }
-hipZ(820, 1451, 841, 1903, 400, 550, 32);
+// the front block has two roofs (the user's photo from the back, and the aerial): a red hipped roof on the old southern part, and a nearly flat grey fibre-cement roof, falling gently
+// to the north, on the northern extension (the thick wall between the two parts is in the plan)
+hipZ(820, 1451, 1255, 1903, 400, 550, 32);
+{ const x0 = 7.96, x1 = 14.51, z0 = 8.41, z1 = 12.6, yn = 4.1, ys = 4.52, fy = z => yn + (ys - yn) * (z - z0) / (z1 - z0), o = 0.2;
+  B.slab('fibre', [[x0 - o, fy(z0 - o), z0 - o], [x1 + o, fy(z0 - o), z0 - o], [x1 + o, fy(z1), z1], [x0 - o, fy(z1), z1]], RT);
+  for (const [x, nx] of [[x0, -1], [x1, 1]]) B.poly('plaster', [[x, 4.0, z0], [x, 4.0, z1], [x, fy(z1) - RT, z1], [x, fy(z0) - RT, z0]], { n: [nx, 0, 0], uv: q => [q.z, q.y] });
+  for (const [z, nz] of [[z0, -1], [z1, 1]]) B.poly('plaster', [[x0, 4.0, z], [x1, 4.0, z], [x1, fy(z) - RT, z], [x0, fy(z) - RT, z]], { n: [0, 0, nz], uv: q => [q.x, q.y] }); }
 const OVZ1 = 24.6;      // south face of the oven lean-to: 1.4 m out from the storage wall (the plan only draws the oven's mouth in that wall, x 4.4-5.35; the depth is read off the 2022 photo and the aerial)
-// west wing, storage and bread oven under one roof: a short north slope, and one long south slope from the ridge down to the oven's eave
-{ const Xa = 0.59, Xb = 7.96, Zn = 12.53, En = 2.62 - 0.3 * (RY0 - 2.62) / (RZ0 - 12.83), ZE = OVZ1 + 0.35, uv = q => [q.x, (q.z - RZ0) * 1.046];
+// west wing, storage and bread oven under one roof (the user's photo from the back): a symmetric red gable on the wing; from the wing's south wall the roof runs on at a flatter pitch,
+// in grey fibre cement, over the storage and ends over the round oven
+{ const Xa = 0.59, Xb = 7.96, Zn = 12.53, En = RY0 - RS * (RZ0 - Zn), ZE = OVZ1 + 0.35, uv = q => [q.x, (q.z - RZ0) * 1.046];
   B.slab('roof', [[Xa, En, Zn], [Xb, En, Zn], [Xb, RY0, RZ0], [Xa, RY0, RZ0]], RT);
-  const piece = (x0, x1, z0, z1) => { const top = [[x0, RPL(z1), z1], [x1, RPL(z1), z1], [x1, RPL(z0), z0], [x0, RPL(z0), z0]];
-    B.poly('roof', top, { n: [0, 1, 0], uv }); B.poly('roof', top.map(q => [q[0], q[1] - RT, q[2]]), { n: [0, -1, 0], uv });
-    for (let k = 0; k < 4; k++) { const a = top[k], b = top[(k + 1) % 4]; B.poly('roof', [a, b, [b[0], b[1] - RT, b[2]], [a[0], a[1] - RT, a[2]]], { n: [(a[0] + b[0]) / 2 - (x0 + x1) / 2, 0, (a[2] + b[2]) / 2 - (z0 + z1) / 2] }); } };
-  piece(Xa, Xb, RZ0, 19.33); piece(0.07, Xb, 19.33, 19.75); piece(0.07, 6.52, 19.75, ZE);
+  const piece = (key, x0, x1, z0, z1) => { const top = [[x0, RPL(z1), z1], [x1, RPL(z1), z1], [x1, RPL(z0), z0], [x0, RPL(z0), z0]];
+    B.poly(key, top, { n: [0, 1, 0], uv }); B.poly(key, top.map(q => [q[0], q[1] - RT, q[2]]), { n: [0, -1, 0], uv });
+    for (let k = 0; k < 4; k++) { const a = top[k], b = top[(k + 1) % 4]; B.poly(key, [a, b, [b[0], b[1] - RT, b[2]], [a[0], a[1] - RT, a[2]]], { n: [(a[0] + b[0]) / 2 - (x0 + x1) / 2, 0, (a[2] + b[2]) / 2 - (z0 + z1) / 2] }); } };
+  piece('roof', Xa, Xb, RZ0, RZK - 0.001); piece('roof', 0.07, Xb, RZK, 20.35); piece('fibre', 0.07, 6.52, 20.35, 23.5); piece('fibre', 3.25, 6.52, 23.5, ZE);
   B.cyl('roofcap', [Xa - 0.03, RY0 + 0.01, RZ0], [Xb + 0.03, RY0 + 0.01, RZ0], 0.1, 0.1, 6, false);
-  // walls carried up to the roof: both gables of the wing, the storage's side walls, the wall over the house door
-  for (const [x, zs, nx] of [[0.89, 19.35, -1], [7.96, 19.47, 1]]) B.poly('plaster', [[x, 2.6, 12.83], [x, 2.6, zs], [x, RUN(zs), zs], [x, RY0 - 0.06, RZ0]], { n: [nx, 0, 0], uv: q => [q.z, q.y] });
-  for (const [x, z0, nx] of [[0.35, 19.35, -1], [6.05, 19.45, 1]]) B.poly('plaster', [[x, 2.6, z0], [x, 2.6, RZAT(2.6)], [x, RUN(z0), z0]], { n: [nx, 0, 0], uv: q => [q.z, q.y] });
-  B.poly('plaster', [[0.35, 2.6, 19.35], [0.89, 2.6, 19.35], [0.89, RUN(19.35), 19.35], [0.35, RUN(19.35), 19.35]], { n: [0, 0, -1], uv: q => [q.x, q.y] });
-  B.poly('plaster', [[6.05, 2.6, 19.45], [7.96, 2.6, 19.45], [7.96, RUN(19.45), 19.45], [6.05, RUN(19.45), 19.45]], { n: [0, 0, 1], uv: q => [q.x, q.y] }); }
+  for (const [x, nx] of [[0.89, -1], [7.96, 1]]) B.poly('plaster', [[x, 2.6, 12.83], [x, 2.6, RZK], [x, RY0 - 0.06, RZ0]], { n: [nx, 0, 0], uv: q => [q.z, q.y] }); }
 gableZ(1765, 2332, 1066, 1900, 142, 205, 30);
-B.box('plaster', 3.0, 3.45, 3.2, 5.0, 13.6, 14.05); B.box('slab', 2.93, 3.52, 5.0, 5.09, 13.53, 14.12);
+// kitchen chimney on the north slope near the west gable (the user's photo): plastered shaft, stainless flue with a cowl; two white vent pipes
+{ const cx = 1.5, cz = 15.2; B.box('plaster', cx - 0.22, cx + 0.22, 3.2, 4.95, cz - 0.22, cz + 0.22); B.box('slab', cx - 0.27, cx + 0.27, 4.95, 5.02, cz - 0.27, cz + 0.27);
+  B.cyl('metal', [cx, 5.02, cz], [cx, 6.25, cz], 0.085, 0.085, 8); B.cyl('metal', [cx, 6.25, cz], [cx, 6.33, cz], 0.14, 0.14, 8); B.cyl('dark', [cx, 6.33, cz], [cx, 6.5, cz], 0.15, 0.02, 8);
+  B.cyl('white', [cx + 0.1, 3.6, cz + 0.42], [cx + 0.1, 5.1, cz + 0.42], 0.045, 0.045, 6); B.cyl('white', [1.05, 2.9, 13.9], [1.05, 4.45, 13.9], 0.045, 0.045, 6); }
 for (const gl of D.glass) { const [x0, x1, z0, z1, y0, y1] = gl.map(v => v / 100), f = 0.06, dp = 0.045;
   if (x1 - x0 < z1 - z0) { const xc = (x0 + x1) / 2, zm = (z0 + z1) / 2; B.box('glass', xc - 0.012, xc + 0.012, y0, y1, z0, z1);
     for (const [p, q, r, s] of [[z0, z0 + f, y0, y1], [z1 - f, z1, y0, y1], [z0, z1, y0, y0 + f], [z0, z1, y1 - f, y1], [zm - 0.03, zm + 0.03, y0, y1]]) B.box('frame', xc - dp, xc + dp, r, s, p, q); }
@@ -590,22 +599,20 @@ function pine(x, z) {
 }
 function bush(x, z, gorse) { const g = hAt(x, z), n = 3 + (rnd() * 3 | 0); for (let i = 0; i < n; i++) { const s = R(0.5, 1.0), bx = x + R(-0.8, 0.8), bz = z + R(-0.8, 0.8), by = hAt(bx, bz) + s * 0.45; FOL.push({ x: bx, y: by, z: bz, sx: s * 1.15, sy: s * 0.8, sz: s * 1.15, rot: R(0, 6), type: 3, tone: R(0.85, 1.12), sway: 0.05 });
     if (gorse) for (let q = 0; q < 16; q++) { const a = R(0, 6.28), e = R(0.15, 1.3); FLOW.push({ x: bx + Math.cos(a) * Math.cos(e) * s * 1.15, y: by + Math.sin(e) * s * 0.82, z: bz + Math.sin(a) * Math.cos(e) * s * 1.15, s: R(0.05, 0.085), type: 1 }); } } TRUNKS.push([x, z, 0.7]); }
-// ------------------------------------------------------------------ bread oven: a low rubble-stone lean-to on the storage's south side under the same long roof that comes down
-// from the attic ridge, a stone chimney with a brick top, ivy over it (the oven mouth opens inside the storage)
-const OV = { x0: 0.37, x1: 5.75, z0: 23.19, z1: OVZ1, r: 1.1 }, ovRoof = RPL;     // the oven sits under the one long roof
-{ const fp = [[OV.x0, OV.z0], [OV.x1, OV.z0], [OV.x1, OV.z1 - OV.r]];
-  for (let k = 1; k < 8; k++) { const a = k / 8 * Math.PI / 2; fp.push([OV.x1 - OV.r + OV.r * Math.cos(a), OV.z1 - OV.r + OV.r * Math.sin(a)]); }
-  fp.push([OV.x1 - OV.r, OV.z1], [OV.x0, OV.z1]);
-  for (let i = 1; i < fp.length; i++) { const a = fp[i], b = fp[(i + 1) % fp.length];
+// ------------------------------------------------------------------ bread oven: a round rubble-stone body on the storage's south wall, centred on the oven's mouth (in the plan an
+// opening x 4.4-5.35 in that wall), under the low end of the long roof; a stone chimney with a brick top, ivy over it. It does not reach the back of the house
+const OV = { cx: 4.875, cz: OVZ1 - 1.2, r: 1.2, z0: 23.19 }, ovRoof = RPL;
+{ const a0 = Math.asin((OV.z0 - OV.cz) / OV.r), N = 18, fp = []; for (let k = 0; k <= N; k++) { const a = a0 + (Math.PI - 2 * a0) * k / N; fp.push([OV.cx + OV.r * Math.cos(a), OV.cz + OV.r * Math.sin(a)]); }
+  for (let i = 0; i < N; i++) { const a = fp[i], b = fp[i + 1];
     B.poly('stone', [[a[0], -0.3, a[1]], [b[0], -0.3, b[1]], [b[0], ovRoof(b[1]) - 0.1, b[1]], [a[0], ovRoof(a[1]) - 0.1, a[1]]], { n: [b[1] - a[1], 0, a[0] - b[0]] }); }
   const cx = 4.55, cz = 23.85, ct = ovRoof(cz) + 0.95;
   B.box('stone', cx - 0.27, cx + 0.27, 0.6, ct - 0.2, cz - 0.27, cz + 0.27); B.box('roofcap', cx - 0.29, cx + 0.29, ct - 0.2, ct, cz - 0.29, cz + 0.29); B.box('dark', cx - 0.12, cx + 0.12, ct - 0.1, ct + 0.005, cz - 0.12, cz + 0.12);
-  // ivy: mats on the roof, round the chimney, hanging over the round corner
-  [[4.15, 23.98, 0.55], [3.55, 24.29, 0.5], [2.85, 23.91, 0.45], [4.95, 24.29, 0.42], [1.25, 24.07, 0.5], [0.65, 24.48, 0.45], [4.55, 23.85, 0.42]].forEach(([x, z, s], k) =>
-    FOL.push({ x, y: ovRoof(z) + 0.05 + (k === 6 ? 0.55 : 0), z, sx: s, sy: s * (k === 6 ? 0.8 : 0.28), sz: s * 0.75, rot: k * 1.7, type: 3, tone: 0.82 + 0.03 * k, sway: 0.02 }));
-  for (let k = 0; k < 5; k++) { const a = (k + 0.5) / 5 * Math.PI / 2, x = OV.x1 - OV.r + (OV.r + 0.1) * Math.cos(a), z = OV.z1 - OV.r + (OV.r + 0.1) * Math.sin(a);
+  // ivy: mats on the roof, round the chimney, hanging over the round wall
+  [[4.1, 24.05, 0.5, 0], [5.0, 24.35, 0.42, 0], [5.55, 23.85, 0.4, 0], [3.7, 24.4, 0.4, 0], [cx, cz, 0.42, 1]].forEach(([x, z, s, ch], k) =>
+    FOL.push({ x, y: ovRoof(z) + 0.05 + (ch ? 0.55 : 0), z, sx: s, sy: s * (ch ? 0.8 : 0.28), sz: s * 0.75, rot: k * 1.7, type: 3, tone: 0.82 + 0.03 * k, sway: 0.02 }));
+  for (let k = 0; k < 5; k++) { const a = 0.3 + k * 0.42, x = OV.cx + (OV.r + 0.1) * Math.cos(a), z = OV.cz + (OV.r + 0.1) * Math.sin(a);
     FOL.push({ x, y: ovRoof(z) - 0.3 - 0.2 * (k % 2), z, sx: 0.2, sy: 0.34, sz: 0.2, rot: k * 2.3, type: 3, tone: 0.85, sway: 0.03 }); }
-  SOLIDS.push([OV.x0, OV.x1, OV.z0, OV.z1]); }
+  SOLIDS.push([OV.cx - OV.r + 0.15, OV.cx + OV.r - 0.15, OV.z0, OV.cz + OV.r - 0.1]); }
 // ------------------------------------------------------------------ dry-stone wall along the south boundary towards the field (the red line in the user's aerial photo): flat slate stones, knee to hip high, capped with flat stones
 const WALLP = [...OUTL.slice(-23, -6).map(q => [Math.min(q[0], TX1 - 0.7), q[1]]), [7.4, 46.7]];
 { const S = []; for (let k = 0; k < WALLP.length - 1; k++) { const a = WALLP[k], b = WALLP[k + 1], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.4)); for (let i = 0; i < n; i++) S.push([a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]); }
@@ -624,6 +631,13 @@ const WALLP = [...OUTL.slice(-23, -6).map(q => [Math.min(q[0], TX1 - 0.7), q[1]]
     stoneAt(KEYS[(hs(1) * 4.99) | 0], p.x + p.nx * off, p.g + p.h + 0.035, p.z + p.nz * off, 0.42 + 0.25 * hs(3), 0.07 + 0.06 * hs(4), 0.3 + 0.25 * hs(5), p.a + (hs(6) - 0.5) * 0.5, (hs(7) - 0.5) * 0.2, (hs(8) - 0.5) * 0.25);
     for (const sd of [-1, 1]) for (let r = 0; r < 3; r++) { if (hs(10 + r + sd * 4) < 0.42) continue; const t = (r + 0.25 + 0.5 * hs(20 + r)) / 3.2, w = W0 + (W1 - W0) * t;
       stoneAt(KEYS[(hs(30 + r + sd) * 4.99) | 0], p.x + p.nx * (w + 0.01) * sd, p.g - 0.05 + (p.h + 0.05) * t, p.z + p.nz * (w + 0.01) * sd, 0.1, 0.06 + 0.08 * hs(40 + r), 0.22 + 0.3 * hs(50 + r), p.a, 0, 0); } }); }
+// low dry-stone retaining walls round the back of the house (the user's photo and words): along the trench behind the gable and round its north-west corner; and at the bank's south end behind the oven
+function lowWall(path) { const m = new THREE.Matrix4(), q4 = new THREE.Quaternion(), eu = new THREE.Euler(), KEYS = ['slab', 'stone', 'slate', 'stone', 'rock'];
+  let c = 0; for (let k = 0; k < path.length - 1; k++) { const a = path[k], b = path[k + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(len / 0.44)), yaw = Math.atan2(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / len, nz = -(b[0] - a[0]) / len;
+    for (let i = 0; i < n + (k === path.length - 2 ? 1 : 0); i++, c++) { const t = i / n, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t, g = [hAt(x - nx * 0.5, z - nz * 0.5), hAt(x + nx * 0.5, z + nz * 0.5), hAt(x, z)], lo = Math.min(...g) - 0.12, hi = Math.max(...g) + 0.1, rows = Math.max(2, Math.ceil((hi - lo) / 0.14));
+      for (let r = 0; r < rows; r++) { const hs = q => vnoise(c * 0.77 + q * 13.1 + r * 5.3, q * 3.7 + c * 0.31), hh = (hi - lo) / rows, top = r === rows - 1; eu.set((hs(7) - 0.5) * 0.12, yaw + (hs(6) - 0.5) * 0.35, (hs(8) - 0.5) * 0.12, 'YXZ');
+        const geo = new THREE.BoxGeometry(0.24 + 0.1 * hs(3) + (top ? 0.05 : 0), hh * (0.86 + 0.2 * hs(4)), 0.36 + 0.14 * hs(5)); B.geo(top ? 'slab' : KEYS[(hs(1) * 4.99) | 0], geo, m.compose(V3(x + nx * (hs(2) - 0.5) * 0.08, lo + hh * (r + 0.5), z + nz * (hs(2) - 0.5) * 0.08), q4.setFromEuler(eu), V3(1, 1, 1))); geo.dispose(); } } } }
+lowWall([[BK.x - 1.3, 17.5], [BK.x - 1.3, BK.z0 - 0.75], [BK.x - 0.85, BK.z0 - 1.15], [BK.x + 0.45, BK.z0 - 1.15]]); lowWall([[0.3, 23.8], [-2.5, 24.15]]);
 const wallDist = (x, z) => segDist(WALLP, x, z);
 // ------------------------------------------------------------------ timber carport west of the house (aerial photo): posts, tie beams, rafters, a tarp over it; open to the yard side, nothing parked inside
 { const [x0, x1, z0, z1] = CPORT, g = CPG, yW = g + 2.2, yE = g + 2.65, yr = x => yW + (yE - yW) * (x - x0) / (x1 - x0), NF = 5;
