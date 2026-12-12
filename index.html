@@ -51,8 +51,8 @@
 </div>
 <div id="plan" class="bar" role="group" aria-label="Plan"><button data-m="0" aria-pressed="true">Today</button><button data-m="1" aria-pressed="false" title="New design: sauna vault, swimming pond, waterfall, footbridge">New</button></div>
 <div id="tools" class="bar"><button id="bRun" aria-pressed="false">Run</button><button id="bZoom">Zoom out</button></div>
-<div id="acts" class="bar" role="group" aria-label="Jabalí"><button id="bSit">Sit</button><button id="bRoll">Roll</button></div>
-<div id="hint"><span class="k">W A S D to walk · Shift to run · drag to look · wheel to zoom · C to sit · R to roll · N for new / today</span><span class="t">Stick to walk · drag to look · pinch to zoom</span></div>
+<div id="acts" class="bar" role="group" aria-label="Jabalí"><button id="bCar" hidden>Drive</button><button id="bSit">Sit</button><button id="bRoll">Roll</button></div>
+<div id="hint"><span class="k">W A S D to walk · Shift to run · drag to look · wheel to zoom · C to sit · R to roll · E to drive · N for new / today</span><span class="t">Stick to walk · drag to look · pinch to zoom</span></div>
 <div id="stick" aria-hidden="true"><i></i></div>
 <div id="err"></div>
 
@@ -541,15 +541,18 @@ const LINE = { a: [HX - 1.6, 0, HZ + 2.9], b: [HX - 7.4, 0, HZ + 4.9] };
   for (const x of [dx0 + 2.3, dx0 + 3.84]) { B.box('oldwood', x, x + 0.06, dg, dg + 0.7, dz0 + 1.55, dz0 + 2.25); for (const z of [dz0 + 0.98, dz0 + 2.58]) B.box('oldwood', x, x + 0.06, dg, dg + 0.38, z, z + 0.24); } }
 // vehicles on the pitches (from the photos): pitch 0 the blue double-cab pickup with an aluminium dropside bed, pitch 3 the white VW bus with the wooden roof deck
 // local frame: front towards -z, x across, y up from the ground; side profiles are drawn as [z, y] outlines and extruded across x
+const CARS = [];          // the two vehicles can be driven (E or the Drive button next to one)
 VANS.forEach(([vx, vz, rot, vg], vi) => {
-  const m = new THREE.Matrix4().makeRotationY(rot).setPosition(vx, vg, vz);
+  const B = new Builder(), m = new THREE.Matrix4(), car = { g: new THREE.Group(), x: vx, z: vz, yaw: rot, home: [vx, vz, rot], speed: 0, steer: 0, wheels: [], vi };
   const bx = (key, x0, x1, y0, y1, z0, z1) => B.geo(key, new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m.clone().multiply(new THREE.Matrix4().makeTranslation((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)));
   const ext = (key, pts, x0, x1) => { const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], p[1]))), { depth: x1 - x0, bevelEnabled: false, curveSegments: 1 });
     B.geo(key, g, m.clone().multiply(new THREE.Matrix4().set(0, 0, -1, x1, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1))); g.dispose(); };
   const both = (f, a, b) => { f(-b, -a); f(a, b); };                                    // mirror a part to both sides
   const arch = (zc, r, cy, yb) => { const a0 = Math.asin((yb - cy) / r), o = []; for (let k = 0; k <= 10; k++) { const a = Math.PI - a0 - (Math.PI - 2 * a0) * k / 10; o.push([zc + r * Math.cos(a), cy + r * Math.sin(a)]); } return o; };
-  const wheels = (zs, r, xw) => { for (const z of zs) for (const s of [-1, 1]) { const at = m.clone().multiply(new THREE.Matrix4().makeTranslation(s * xw, r, z));
-    B.geo('tyre', new THREE.CylinderGeometry(r, r, 0.24, 16).rotateZ(Math.PI / 2), at); B.geo('metal', new THREE.CylinderGeometry(r * 0.52, r * 0.52, 0.26, 12).rotateZ(Math.PI / 2), at); } };
+  const wheels = (zs, r, xw) => { for (const z of zs) for (const s of [-1, 1]) { const WB = new Builder(), I = new THREE.Matrix4(), steer = new THREE.Group(), spin = new THREE.Group();
+    WB.geo('tyre', new THREE.CylinderGeometry(r, r, 0.24, 16).rotateZ(Math.PI / 2), I); WB.geo('metal', new THREE.CylinderGeometry(r * 0.52, r * 0.52, 0.26, 12).rotateZ(Math.PI / 2), I);
+    for (let k = 0; k < 2; k++) WB.geo('dark', new THREE.BoxGeometry(0.27, 0.06, r * 0.86).rotateX(k * Math.PI / 2), I);      // a dark cross on the hub, so the turning shows
+    steer.position.set(s * xw, r, z); steer.add(spin); WB.build(spin); car.g.add(steer); car.wheels.push({ steer, spin, r, front: z < 0 }); } car.wb = zs[1] - zs[0]; };
   if (vi === 0) {
     // ---- blue double-cab pickup, dropside aluminium bed with headboard
     const C = 'pickup', fz = -1.62, rz = 1.48, wr = 0.37;
@@ -568,7 +571,8 @@ VANS.forEach(([vx, vz, rot, vg], vi) => {
     bx('metal', -0.93, 0.93, 1.72, 1.78, 0.38, 0.44); for (let y = 1.12; y < 1.7; y += 0.13) bx('dark', -0.86, 0.86, y, y + 0.025, 0.39, 0.43);
     both((a, b) => { bx('dark', a, b, 0.80, 0.87, 1.02, 1.94); bx('suitB', a, b, 0.70, 0.84, 2.52, 2.55); }, 0.64, 0.92);                 // mudguards, tail lights
     wheels([fz, rz], wr, 0.78);
-    SOLIDS.push([vx - 1.0, vx + 1.0, vz - 2.75, vz + 2.6]);
+    car.si = SOLIDS.length; SOLIDS.push([vx - 1.0, vx + 1.0, vz - 2.75, vz + 2.6]);
+    Object.assign(car, { name: 'pickup', hw: 0.95, f: 2.74, r: 2.55, seat: [-0.4, 0.78, -0.28], kids: [[-0.42, 0.97, 1.0, 0.3], [0.42, 0.97, 1.55, -0.4], [-0.1, 0.97, 2.1, 3.0]] });
   } else {
     // ---- white VW bus: boxy body, raked windscreen, black bumpers and rub strip, ribbed roof with a hatch, wooden deck and rail on top
     const C = 'van', fz = -1.42, rz = 1.48, wr = 0.34;
@@ -589,8 +593,11 @@ VANS.forEach(([vx, vz, rot, vg], vi) => {
     bx('dark', -0.88, -0.84, 2.06, 2.5, 2.12, 2.16); bx('dark', -0.88, -0.84, 2.47, 2.51, -0.40, 2.16);                                    // side rail
     bx('tentC', -0.78, -0.36, 2.06, 2.2, -0.26, 0.16);                                                                                       // yellow cushion
     wheels([fz, rz], wr, 0.8);
-    SOLIDS.push([vx - 1.0, vx + 1.0, vz - 2.55, vz + 2.55]);
-  } });
+    car.si = SOLIDS.length; SOLIDS.push([vx - 1.0, vx + 1.0, vz - 2.55, vz + 2.55]);
+    Object.assign(car, { name: 'bus', hw: 0.97, f: 2.52, r: 2.5, seat: [-0.42, 0.8, -1.42], kids: [[-0.35, 2.06, 0.15, 0.2], [0.35, 2.06, 0.8, -0.3], [-0.1, 2.06, 1.6, 0.1]] });
+  }
+  B.build(car.g); scene.add(car.g); CARS.push(car); });
+{ const gw = M('vanWin'); gw.transparent = true; gw.opacity = 0.45; gw.depthWrite = false; }   // see-through glass, so the jabalí shows at the wheel
 // tents on the meadow
 [[-3.2, -1.2, 'tentA', 0.4], [0.4, 1.6, 'tentB', 1.1], [3.4, -0.8, 'tentC', 0.2], [-0.6, -2.6, 'tentD', 0.8]].forEach(([dx, dz, key, rot]) => { const x = IT.tent[0] + dx, z = IT.tent[1] + dz; B.geo(key, new THREE.ConeGeometry(1.35, 1.35, 4), new THREE.Matrix4().makeRotationY(rot).setPosition(x, hAt(x, z) + 0.62, z)); SOLIDS.push([x - 0.8, x + 0.8, z - 0.8, z + 0.8]); });
 
@@ -1040,7 +1047,9 @@ function surf(x, z) { if (!NEW) return [wadeAt(x, z), 0]; const r = raisedAt(x, 
 function newBlocked(x, z, rad) { return rdist(x, z, FACE) < rad * 0.6 || rillNear(x, z)[0] < 0.32 + rad * 0.4 || Math.hypot(x - 24.08, z - 15) < 0.15 + rad * 0.5 || Math.hypot(x - INTAKE[0], z - INTAKE[1]) < 0.9 + rad * 0.5; }
 function stepOK(ox, oz, nx, nz) { if (!NEW || (inR([28.9, 29.8, 15.0, 15.9], ox, oz) && inR([28.9, 29.8, 15.0, 15.9], nx, nz))) return true; const a = surf(ox, oz), b = surf(nx, nz); if ((a[1] === 2) !== (b[1] === 2)) { if (a[1] === 1 || b[1] === 1) return false; if (Math.abs(a[0] - b[0]) > 0.4) return false; } return true; }
 function setMode(on) {
+  if (car) getOut(true);
   NEW = on; HA = on ? TH2 : TH; NEWG.visible = on;
+  for (const c of CARS) { if (carHits(c, c.x, c.z, c.yaw) > 2) [c.x, c.z, c.yaw] = c.home; placeCar(c); }
   const pa = groundGeo.attributes.position, na = groundGeo.attributes.normal; pa.array.set(on ? POS2 : POS1); na.array.set(on ? NOR2 : NOR1); pa.needsUpdate = na.needsUpdate = true;
   const touched = new Set(); for (const a of GAFF) { a.im.setMatrixAt(a.i, on ? a.m2 : a.m1); touched.add(a.im); } touched.forEach(im => im.instanceMatrix.needsUpdate = true);
   for (const a of FAFF) flowers.setMatrixAt(a.i, on ? a.m2 : a.m1); flowers.instanceMatrix.needsUpdate = true;
@@ -1103,8 +1112,46 @@ const boar = makeBoar(1.15, false, 230); Object.assign(boar, { x: HX + 2.2, z: H
 const PIGS = [0, 1, 2].map(i => { const p = makeBoar(0.46, true, 231 + i); p.pi = i; p.x = boar.x + 1 + i * 0.6; p.z = boar.z + 1 + (i % 2) * 0.7; p.off = [(i - 1) * 0.55, 1.0 + i * 0.55]; return p; });
 const _pv = new THREE.Vector3();
 const pivotG = (g, py, pz) => { _pv.set(0, py, pz).applyEuler(g.rotation); g.position.set(-_pv.x, py - _pv.y, pz - _pv.z); };
-function sitBoar() { if (boar.speed < 0.1 && surf(boar.x, boar.z)[1] !== 1) { boar.rollUntil = 0; boar.idle = 2.6; for (const p of PIGS) if (p.speed < 0.1) { p.rollUntil = 0; p.idle = 3.6; } } }
-function rollBoar() { if (boar.speed < 0.1 && surf(boar.x, boar.z)[1] === 0) { boar.rollUntil = time + 3.4; boar.idle = Math.max(boar.idle, 0.5); } }
+// ------------------------------------------------------------------ driving: the jabalí takes the wheel, the piglets ride in the pickup bed or on the bus's roof deck
+let car = null, camBefore = 15;
+const toWorld = (c, lx, lz, x = c.x, z = c.z, yaw = c.yaw) => { const s = Math.sin(yaw), co = Math.cos(yaw); return [x + co * lx + s * lz, z - s * lx + co * lz]; };
+function carDist(c, x, z) { const s = Math.sin(c.yaw), co = Math.cos(c.yaw), dx = x - c.x, dz = z - c.z, lx = co * dx - s * dz, lz = s * dx + co * dz; return Math.hypot(Math.max(Math.abs(lx) - c.hw, 0), Math.max(lz - c.r, -c.f - lz, 0)); }
+function placeCar(c) {
+  const L = c.wb / 2 + 0.15, W = 0.8, h = (lx, lz) => { const q = toWorld(c, lx, lz); return hAt(q[0], q[1]); };
+  const hf = (h(-W, -L) + h(W, -L)) / 2, hb = (h(-W, L) + h(W, L)) / 2, hl = (h(-W, -L) + h(-W, L)) / 2, hr = (h(W, -L) + h(W, L)) / 2;
+  c.g.position.set(c.x, (hf + hb) / 2, c.z); c.g.rotation.set(Math.atan2(hf - hb, 2 * L), c.yaw, Math.atan2(hr - hl, 2 * W), 'YXZ');
+}
+// a vehicle stays on the finca and on the street, off the water, out of walls, trees, buildings and the other vehicle
+const carSpot = (c, x, z) => (inPoly(x, z) || segDist(ROADP, x, z) < ROADW + 0.6) && x > TX0 + 4 && x < TX1 - 4 && z > TZ0 + 4 && z < TZ1 - 4 && !SOLIDS.some(r => rdist(x, z, r) < 0.3)
+  && !TRUNKS.some(t => !t.hid && Math.hypot(x - t[0], z - t[1]) < t[2] + 0.3) && wallDist(x, z) > 0.3 && !CARS.some(o => o !== c && carDist(o, x, z) < 0.25) && !(NEW && newBlocked(x, z, 0.4)) && surf(x, z)[1] === 0;
+function carHits(c, x, z, yaw) { let n = 0; for (const [lx, lz] of [[-1, -1], [0, -1], [1, -1], [-1, -0.5], [1, -0.5], [-1, 0], [1, 0], [-1, 0.5], [1, 0.5], [-1, 1], [0, 1], [1, 1]]) { const q = toWorld(c, lx * c.hw, lz < 0 ? lz * c.f : lz * c.r, x, z, yaw); if (!carSpot(c, q[0], q[1])) n++; } return n; }
+function nearCar() { let best = null, bd = 1.7; for (const c of CARS) { const d = carDist(c, boar.x, boar.z); if (d < bd) { bd = d; best = c; } } return best; }
+function toggleCar() { if (car) return getOut(); const c = nearCar(); if (!c || surf(boar.x, boar.z)[1] === 1) return;
+  car = c; c.speed = 0; c.g.add(boar.root); boar.root.scale.setScalar(0.8); for (const p of PIGS) c.g.add(p.root);
+  boar.rollUntil = 0; boar.idle = 3; for (const p of PIGS) { p.rollUntil = 0; p.idle = 4; } camBefore = cam.tDist; cam.tDist = Math.max(cam.tDist, 9.5); cam.yaw = c.yaw; hideHint(); }
+function getOut(force) { const c = car; let spot = null;
+  for (const [lx, lz] of [[-c.hw - 0.9, c.seat[2]], [c.hw + 0.9, c.seat[2]], [0, c.r + 1.0], [0, -c.f - 1.0], [-c.hw - 1.6, 0], [c.hw + 1.6, 0]]) { const q = toWorld(c, lx, lz); if (walkable(q[0], q[1], 0.42)) { spot = q; break; } }
+  if (!spot && !force) return; spot = spot || toWorld(c, -c.hw - 0.9, c.seat[2]);
+  car = null; c.speed = 0; c.steer = 0; scene.add(boar.root); boar.root.scale.setScalar(boar.scale); Object.assign(boar, { x: spot[0], z: spot[1], yaw: c.yaw, speed: 0, idle: 0 });
+  PIGS.forEach((p, i) => { scene.add(p.root); const q = toWorld(boar, (i - 1) * 0.5, 0.9, spot[0], spot[1], c.yaw); p.x = q[0]; p.z = q[1]; p.yaw = c.yaw; p.idle = 0; });
+  cam.tDist = camBefore; }
+function driveCar(dt, ix, iy) {
+  const c = car, top = keys.has('shift') || runOn ? 13 : 8, want = iy > 0.1 ? iy * top : iy < -0.1 ? iy * 3.5 : 0;
+  const a = want === 0 ? 3 : want * c.speed < 0 ? 11 : 4.5; c.speed += clamp(want - c.speed, -a * dt, a * dt);
+  c.steer += (-ix * 0.55 - c.steer) * (1 - Math.exp(-dt * 7));
+  const yaw = c.yaw + c.speed / c.wb * Math.tan(c.steer) * dt, nx = c.x - Math.sin(yaw) * c.speed * dt, nz = c.z - Math.cos(yaw) * c.speed * dt;
+  if (Math.abs(c.speed) > 0.01) { const now = carHits(c, c.x, c.z, c.yaw), next = carHits(c, nx, nz, yaw); if (next === 0 || next < now) { c.x = nx; c.z = nz; c.yaw = yaw; } else c.speed *= -0.25; }
+  for (const w of c.wheels) { w.spin.rotation.x -= c.speed * dt / w.r; w.steer.rotation.y = w.front ? c.steer : 0; }
+  placeCar(c); boar.x = c.x; boar.z = c.z; boar.yaw = c.yaw;
+  if (!ptrs.size && Math.abs(c.speed) > 0.6) cam.yaw = turnTo(cam.yaw, c.yaw, 1 - Math.exp(-dt * 1.8));
+}
+function ride(t, dt) { const c = car; boar.rollUntil = 0; boar.idle = clamp(boar.idle, 3, 10); boar.root.position.set(c.seat[0], c.seat[1], c.seat[2]); boar.root.rotation.set(0, 0, 0);
+  PIGS.forEach((p, i) => { const k = c.kids[i]; p.x = c.x; p.z = c.z; p.speed = 0; p.rollUntil = 0; p.idle = clamp(p.idle, 4, 10); poseBoar(p, t, dt); p.root.position.set(k[0], k[1], k[2]); p.root.rotation.set(0, k[3], 0); }); }
+let carBtn = '';
+function carUI() { const lab = car ? 'Get out' : nearCar() ? 'Drive' : ''; if (lab === carBtn) return; carBtn = lab; const b = $('#bCar'); b.textContent = lab; b.hidden = !lab; $('#bSit').hidden = $('#bRoll').hidden = !!car; }
+for (const c of CARS) { SOLIDS[c.si] = [1e6, 1e6, 1e6, 1e6]; placeCar(c); }     // from here on the vehicles block by their own turned outline (carDist), not by a box
+function sitBoar() { if (car) return; if (boar.speed < 0.1 && surf(boar.x, boar.z)[1] !== 1) { boar.rollUntil = 0; boar.idle = 2.6; for (const p of PIGS) if (p.speed < 0.1) { p.rollUntil = 0; p.idle = 3.6; } } }
+function rollBoar() { if (car) return; if (boar.speed < 0.1 && surf(boar.x, boar.z)[1] === 0) { boar.rollUntil = time + 3.4; boar.idle = Math.max(boar.idle, 0.5); } }
 function poseBoar(b, t, dt) {
   const [g, kind] = surf(b.x, b.z);
   // standing still: sit down and chill after a moment; the adult rolls on its back now and then (or on R)
@@ -1125,7 +1172,7 @@ function poseBoar(b, t, dt) {
   const f = 0.4 * b.scale, sl = surf(b.x - Math.sin(b.yaw) * f, b.z - Math.cos(b.yaw) * f)[0] - surf(b.x + Math.sin(b.yaw) * f, b.z + Math.cos(b.yaw) * f)[0];
   if (kind === 1) { b.root.position.set(b.x, WL - 0.5 * b.scale + Math.sin(t * 2.2 + b.scale * 7) * 0.025, b.z); b.root.rotation.set(-0.12, b.yaw, 0, 'YXZ'); b.head.rotation.x = -0.25; return; }
   b.root.position.set(b.x, g, b.z); b.root.rotation.set(kind === 2 ? 0 : Math.atan2(sl, 2 * f) * (1 - b.roll), b.yaw, 0, 'YXZ'); }
-function walkable(x, z, rad) { if (!inPoly(x, z) || x > TX1 - 6 || z > TZ1 - 6 || x < TX0 + 6 || z < TZ0 + 6) return false; for (const r of SOLIDS) if (rdist(x, z, r) < rad) return false; for (const t of TRUNKS) if (!t.hid && Math.hypot(x - t[0], z - t[1]) < t[2] + rad * 0.5) return false; if (NEW && newBlocked(x, z, rad)) return false; return true; }
+function walkable(x, z, rad) { if (!inPoly(x, z) || x > TX1 - 6 || z > TZ1 - 6 || x < TX0 + 6 || z < TZ0 + 6) return false; for (const r of SOLIDS) if (rdist(x, z, r) < rad) return false; for (const t of TRUNKS) if (!t.hid && Math.hypot(x - t[0], z - t[1]) < t[2] + rad * 0.5) return false; if (NEW && newBlocked(x, z, rad)) return false; for (const c of CARS) if (carDist(c, x, z) < rad * 0.8) return false; return true; }
 function moveTo(b, nx, nz, rad) { const ok = (x, z) => walkable(x, z, rad) && stepOK(b.x, b.z, x, z); if (ok(nx, nz)) { b.x = nx; b.z = nz; } else if (ok(nx, b.z)) b.x = nx; else if (ok(b.x, nz)) b.z = nz; }
 const turnTo = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * k; };
 
@@ -1208,7 +1255,7 @@ function applyStyle(si) {
 // ------------------------------------------------------------------ camera and input
 const cam = { yaw: 0.62, pitch: 0.25, dist: 15, tDist: 15 };
 const keys = new Set(); let stickV = [0, 0];
-addEventListener('keydown', e => { if (e.target.tagName === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return; keys.add(e.key.toLowerCase()); if ('123'.includes(e.key)) applyStyle(+e.key - 1); if (e.key === 'n' || e.key === 'N') setMode(!NEW); if ((e.key === 'r' || e.key === 'R') && !e.repeat) rollBoar(); if ((e.key === 'c' || e.key === 'C') && !e.repeat) sitBoar(); if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault(); });
+addEventListener('keydown', e => { if (e.target.tagName === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return; keys.add(e.key.toLowerCase()); if ('123'.includes(e.key)) applyStyle(+e.key - 1); if (e.key === 'n' || e.key === 'N') setMode(!NEW); if ((e.key === 'r' || e.key === 'R') && !e.repeat) rollBoar(); if ((e.key === 'c' || e.key === 'C') && !e.repeat) sitBoar(); if ((e.key === 'e' || e.key === 'E') && !e.repeat) toggleCar(); if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault(); });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());
 const ptrs = new Map(); let pinch = 0;
 canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; });
@@ -1219,7 +1266,7 @@ canvas.addEventListener('pointermove', e => { const p = ptrs.get(e.pointerId); i
 const up = e => { ptrs.delete(e.pointerId); pinch = 0; }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
 canvas.addEventListener('wheel', e => { e.preventDefault(); cam.tDist = clamp(cam.tDist * Math.exp(e.deltaY * 0.0012), 2.2, 38); }, { passive: false });
 let runOn = false, hintOff = false; const bZoom = $('#bZoom'), hideHint = () => { if (!hintOff) { hintOff = true; setTimeout(() => $('#hint').classList.add('off'), 1800); } }; setTimeout(hideHint, 14000);
-$('#bSit').onclick = sitBoar; $('#bRoll').onclick = rollBoar;
+$('#bSit').onclick = sitBoar; $('#bCar').onclick = toggleCar; $('#bRoll').onclick = rollBoar;
 $('#bRun').onclick = e => { runOn = !runOn; e.currentTarget.setAttribute('aria-pressed', String(runOn)); };
 bZoom.onclick = () => { const out = cam.tDist < 14; cam.tDist = out ? 27 : 3.6; cam.pitch = out ? 0.5 : 0.22; };
 document.querySelectorAll('#styles button').forEach(b => b.onclick = () => applyStyle(+b.dataset.s));
@@ -1241,11 +1288,12 @@ function frame(now) {
   // move
   let ix = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0) + stickV[0], iy = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - stickV[1];
   const il = Math.hypot(ix, iy); let sp = 0;
-  if (il > 0.08) { ix /= Math.max(1, il); iy /= Math.max(1, il); const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), mx = fx * iy + Math.cos(cam.yaw) * ix, mz = fz * iy - Math.sin(cam.yaw) * ix; sp = (keys.has('shift') || runOn ? 5.6 : 2.4) * Math.min(1, il); hideHint();
+  if (car) { if (il > 0.08) hideHint(); driveCar(dt, ix, iy); } else if (il > 0.08) { ix /= Math.max(1, il); iy /= Math.max(1, il); const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), mx = fx * iy + Math.cos(cam.yaw) * ix, mz = fz * iy - Math.sin(cam.yaw) * ix; sp = (keys.has('shift') || runOn ? 5.6 : 2.4) * Math.min(1, il); hideHint();
     boar.yaw = turnTo(boar.yaw, Math.atan2(-mx, -mz), 1 - Math.exp(-dt * 9)); moveTo(boar, boar.x + mx * sp * dt, boar.z + mz * sp * dt, 0.42); }
   boar.speed = sp; poseBoar(boar, time, dt);
-  for (const p of PIGS) { if (boar.rollUntil && !p.rollUntil && p.speed < 0.1 && p.idle > 0.6) p.rollUntil = boar.rollUntil + 0.25 * p.pi; const tx = boar.x + Math.sin(boar.yaw) * p.off[1] + Math.cos(boar.yaw) * p.off[0], tz = boar.z + Math.cos(boar.yaw) * p.off[1] - Math.sin(boar.yaw) * p.off[0], dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
+  if (car) ride(time, dt); else for (const p of PIGS) { if (boar.rollUntil && !p.rollUntil && p.speed < 0.1 && p.idle > 0.6) p.rollUntil = boar.rollUntil + 0.25 * p.pi; const tx = boar.x + Math.sin(boar.yaw) * p.off[1] + Math.cos(boar.yaw) * p.off[0], tz = boar.z + Math.cos(boar.yaw) * p.off[1] - Math.sin(boar.yaw) * p.off[0], dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
     if (d > 0.25) { const v = Math.min(6.5, d * 2.6); p.speed = v; p.yaw = turnTo(p.yaw, Math.atan2(-dx, -dz), 1 - Math.exp(-dt * 10)); moveTo(p, p.x + dx / d * v * dt, p.z + dz / d * v * dt, 0.18); } else p.speed = 0; poseBoar(p, time, dt); }
+  carUI();
   // camera
   cam.dist += (cam.tDist - cam.dist) * (1 - Math.exp(-dt * 6)); { const zl = cam.tDist < 14 ? 'Zoom out' : 'Zoom in'; if (bZoom.textContent !== zl) bZoom.textContent = zl; }
   const ty = Math.max(surf(boar.x, boar.z)[0], hAt(boar.x, boar.z)) + 0.55 + cam.dist * 0.035, cp = Math.cos(cam.pitch), dir = _p.set(Math.sin(cam.yaw) * cp, Math.sin(cam.pitch), Math.cos(cam.yaw) * cp);
