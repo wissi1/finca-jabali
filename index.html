@@ -97,6 +97,29 @@ for (const v of VANS) { v.push(hAt(v[0], v[1])); pad([v[0] - 1.3, v[0] + 1.3, v[
 const OUTL = D.outline;
 function inPoly(x, z) { let r = false; for (let k = 0, n = OUTL.length; k < n; k++) { const a = OUTL[k], b = OUTL[(k + 1) % n]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) r = !r; } return r; }
 function segDist(P, x, z, closed) { let m = 1e9; for (let k = 0, n = P.length; k < (closed ? n : n - 1); k++) { const a = P[k], b = P[(k + 1) % n], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz + 1e-9), 0, 1); m = Math.min(m, Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t)); } return m; }
+
+// ------------------------------------------------------------------ the stream: course along the low ground, water level that only ever falls (pools and small drops), bed cut into the ground
+// D.river (prepared offline from the mapped line and the height data): [x, z, water level, half width, pool depth, white water] every 0.5 m, downstream order
+const RIV = D.river.map(([x, z, wl, hw, dep, foam]) => ({ x, z, wl, hw: hw * 1.2, dep, foam }));
+const RIVS = [0]; for (let i = 1; i < RIV.length; i++) RIVS.push(RIVS[i - 1] + Math.hypot(RIV[i].x - RIV[i - 1].x, RIV[i].z - RIV[i - 1].z));
+const RBC = 2, RBK = (i, j) => i * 4096 + j, RBUCK = new Map();
+for (let i = 0; i < RIV.length - 1; i++) { const a = RIV[i], b = RIV[i + 1];
+  for (let gi = Math.floor((Math.min(a.x, b.x) - 5) / RBC); gi <= Math.floor((Math.max(a.x, b.x) + 5) / RBC); gi++) for (let gj = Math.floor((Math.min(a.z, b.z) - 5) / RBC); gj <= Math.floor((Math.max(a.z, b.z) + 5) / RBC); gj++) { const k = RBK(gi, gj); let l = RBUCK.get(k); if (!l) RBUCK.set(k, l = []); l.push(i); } }
+// nearest point of the stream (within about 5 m), with everything interpolated there
+function riverNear(x, z) { const l = RBUCK.get(RBK(Math.floor(x / RBC), Math.floor(z / RBC))); if (!l) return null; let best = 1e9, bi = 0, bt = 0;
+  for (const i of l) { const a = RIV[i], b = RIV[i + 1], dx = b.x - a.x, dz = b.z - a.z, t = clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz + 1e-9), 0, 1), d = Math.hypot(x - a.x - dx * t, z - a.z - dz * t); if (d < best) { best = d; bi = i; bt = t; } }
+  const a = RIV[bi], b = RIV[bi + 1], f = k => a[k] + (b[k] - a[k]) * bt; return { d: best, i: bi, t: bt, x: f('x'), z: f('z'), wl: f('wl'), hw: f('hw'), dep: f('dep'), foam: f('foam') }; }
+const riverDist = (x, z) => { const n = riverNear(x, z); return n ? n.d : 1e9; };
+// bed below the water, banks rising from it; only lowers the ground, except a low lip where the ground falls away below the water
+function carveRiver(A, yard) {
+  const xs = RIV.map(p => p.x), zs = RIV.map(p => p.z), i0 = Math.max(0, Math.floor((Math.min(...xs) - 6 - TX0) / DX)), i1 = Math.min(NX - 1, Math.ceil((Math.max(...xs) + 6 - TX0) / DX)), j0 = Math.max(0, Math.floor((Math.min(...zs) - 6 - TZ0) / DX)), j1 = Math.min(NZ - 1, Math.ceil((Math.max(...zs) + 6 - TZ0) / DX));
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = TX0 + i * DX, z = TZ0 + j * DX, n = riverNear(x, z); if (!n || n.d > 4.5) continue;
+    const k = j * NX + i, r = n.d, hw = n.hw, wob = (vnoise(x * 1.3 + 7, z * 1.3) - 0.5) * 0.12; let h = A[k];
+    if (r < hw) h = Math.min(h, n.wl - n.dep * Math.pow(1 - (r / hw) ** 2, 0.6) - 0.04 + wob);
+    else { h = Math.min(h, n.wl + 0.05 + (r - hw) * (0.75 + 0.35 * vnoise(x * 0.4, z * 0.4 + 3)) + wob); if (r < hw + 0.8) h = Math.max(h, n.wl + 0.04 + (r - hw) * 0.12); }
+    A[k] = h; if (yard) YARD[k] = Math.max(YARD[k], 0.62 * (1 - sstep(hw * 0.6, hw + 0.75 + 0.4 * vnoise(x * 0.9, z * 0.9 + 11), r))); } }
+carveRiver(TH, true);
+const wadeAt = (x, z) => { const g = hAt(x, z), n = riverNear(x, z); return n && n.d < n.hw + 0.3 ? Math.max(g, n.wl - 0.2) : g; };
 const planeH = (x, z) => D.plane[0] * x + D.plane[1] * z + D.plane[2];
 const SEA = -38;
 function farH(x, z) {
@@ -469,14 +492,20 @@ function bush(x, z, gorse) { const g = hAt(x, z), n = 3 + (rnd() * 3 | 0); for (
     if (gorse) for (let q = 0; q < 16; q++) { const a = R(0, 6.28), e = R(0.15, 1.3); FLOW.push({ x: bx + Math.cos(a) * Math.cos(e) * s * 1.15, y: by + Math.sin(e) * s * 0.82, z: bz + Math.sin(a) * Math.cos(e) * s * 1.15, s: R(0.05, 0.085), type: 1 }); } } TRUNKS.push([x, z, 0.7]); }
 const nearItem = (x, z, d) => rdist(x, z, [HX - 1, HX + 1, HZ - 2, HZ + 2]) < d || Math.hypot(x - IT.deck[0], z - IT.deck[1]) < d + 3 || Math.hypot(x - IT.tent[0], z - IT.tent[1]) < d + 3 || SOLIDS.some(r => rdist(x, z, r) < d);
 { const placed = []; let tries = 0;
-  while (placed.length < 64 && tries++ < 6000) { const x = R(TX0 + 3, TX1 - 3), z = R(TZ0 + 3, TZ1 - 3); if (inPoly(x, z) || (z > 36 && x > -6 && x < 52) || segDist(OUTL, x, z, true) < 1.8 || segDist(D.stream, x, z) < 2 || placed.some(p => Math.hypot(p[0] - x, p[1] - z) < 3.6)) continue; placed.push([x, z]); rnd() < 0.16 ? pine(x, z) : eucalyptus(x, z); }
+  while (placed.length < 64 && tries++ < 6000) { const x = R(TX0 + 3, TX1 - 3), z = R(TZ0 + 3, TZ1 - 3); if (inPoly(x, z) || (z > 36 && x > -6 && x < 52) || segDist(OUTL, x, z, true) < 1.8 || riverDist(x, z) < 2.6 || placed.some(p => Math.hypot(p[0] - x, p[1] - z) < 3.6)) continue; placed.push([x, z]); rnd() < 0.16 ? pine(x, z) : eucalyptus(x, z); }
   pine(HX - 7.4, HZ - 3.6); pine(-9.5, 33);
   let nb = 0; tries = 0; while (nb < 70 && tries++ < 5000) { const x = R(TX0 + 4, TX1 - 4), z = R(TZ0 + 4, TZ1 - 4); if (!inPoly(x, z) || yardAt(x, z) > 0.1 || nearItem(x, z, 2.5)) continue; const d = segDist(OUTL, x, z, true); if (d > 5 && rnd() > 0.1) continue; bush(x, z, rnd() < 0.55); nb++; }
   // heather cushions and loose flowers in the meadow
   for (let i = 0; i < 90; i++) { const x = R(CX - 40, CX + 40), z = R(CZ - 40, CZ + 40); if (!inPoly(x, z) || yardAt(x, z) > 0.15 || nearItem(x, z, 0.6)) continue; const n = 14 + (rnd() * 16 | 0), rad = R(0.5, 1.3); for (let q = 0; q < n; q++) { const a = R(0, 6.28), d = rad * Math.sqrt(rnd()), fx = x + Math.cos(a) * d, fz = z + Math.sin(a) * d; FLOW.push({ x: fx, y: hAt(fx, fz) + R(0.12, 0.3), z: fz, s: R(0.07, 0.13), type: 0 }); } }
   for (let i = 0; i < 1500; i++) { const x = R(CX - 42, CX + 42), z = R(CZ - 42, CZ + 42); if (!inPoly(x, z) || yardAt(x, z) > 0.25 || nearItem(x, z, 0.3)) continue; FLOW.push({ x, y: hAt(x, z) + R(0.22, 0.42), z, s: R(0.035, 0.06), type: rnd() < 0.55 ? 2 : 1 }); }
-  // rocks along the stream
-  for (let i = 0; i < 26; i++) { const p = D.stream[2 + (rnd() * (D.stream.length - 4) | 0)], x = p[0] + R(-1.6, 1.6), z = p[1] + R(-1.6, 1.6); if (x < TX0 + 2 || x > TX1 - 2 || z < TZ0 + 2 || z > TZ1 - 2) continue; const s = R(0.25, 0.7); B.ball('rock', [x, hAt(x, z) + s * 0.2, z], s * R(0.9, 1.4), s * 0.7, s * R(0.9, 1.3), 1); }
+  // stones in and along the stream: a sill of stones at the head of each drop, boulders on the banks, pebbles in the shallows
+  { const inT = (x, z) => x > TX0 + 1.5 && x < TX1 - 1.5 && z > TZ0 + 1.5 && z < TZ1 - 1.5, side = i => { const a = RIV[Math.max(0, i - 1)], b = RIV[Math.min(RIV.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; return [-(b.z - a.z) / l, (b.x - a.x) / l]; };
+    for (let i = 1; i < RIV.length - 1; i++) { const p = RIV[i]; if (!(p.foam > 0.45 && RIV[i - 1].foam <= 0.45) || !inT(p.x, p.z)) continue; if (rnd() < 0.35) continue; const [nx, nz] = side(i), n = 2 + (rnd() * 3 | 0);
+      for (let q = 0; q < n; q++) { const u = (q / (n - 1) - 0.5) * 2 * p.hw * 1.05 + R(-0.08, 0.08), s = R(0.13, 0.26), x = p.x + nx * u, z = p.z + nz * u; B.ball('rock', [x, RIV[i - 1].wl - s * 0.4, z], s * R(1.1, 1.6), s * 0.6, s * R(0.9, 1.3), 1); } }
+    for (let i = 0; i < 90; i++) { const k = 2 + (rnd() * (RIV.length - 4) | 0), p = RIV[k]; if (!inT(p.x, p.z)) continue; const [nx, nz] = side(k), sd = rnd() < 0.5 ? -1 : 1, u = sd * (p.hw + R(-0.15, 0.7)), x = p.x + nx * u, z = p.z + nz * u, s = R(0.18, 0.62) * (rnd() < 0.15 ? 1.5 : 1);
+      B.ball('rock', [x, Math.max(hAt(x, z), p.wl - 0.1) + s * 0.12, z], s * R(0.9, 1.4), s * R(0.55, 0.8), s * R(0.9, 1.3), 1); }
+    for (let i = 0; i < 160; i++) { const k = 2 + (rnd() * (RIV.length - 4) | 0), p = RIV[k]; if (!inT(p.x, p.z)) continue; const [nx, nz] = side(k), u = (rnd() < 0.5 ? -1 : 1) * p.hw * R(0.55, 1.0), x = p.x + nx * u + R(-0.2, 0.2), z = p.z + nz * u + R(-0.2, 0.2), s = R(0.05, 0.12);
+      B.ball('rock', [x, p.wl - 0.03, z], s * 1.3, s * 0.6, s, 0); } }
 }
 B.build(world);
 
@@ -516,12 +545,14 @@ function tuftGeo(nb, h0, h1, w, spread) {
 }
 const grassMat = grassMaterial(), GRASS = [];
 { const cells = new Map(), CELL = 12, put = (x, z, s, kind) => { const key = kind + ':' + Math.floor(x / CELL) + ':' + Math.floor(z / CELL); let a = cells.get(key); if (!a) cells.set(key, a = { kind, pts: [] }); a.pts.push(x, z, s, R(0.86, 1.14)); };
-  const blocked = (x, z) => SOLIDS.some(r => rdist(x, z, r) < 0.12) || segDist(D.stream, x, z) < 0.8;
+  const blocked = (x, z) => SOLIDS.some(r => rdist(x, z, r) < 0.12) || riverDist(x, z) < 0.25 + (riverNear(x, z) || { hw: 0 }).hw;
   for (let i = 0; i < 82000; i++) { const r = 47 * Math.sqrt(rnd()), a = rnd() * 6.2832, x = CX + Math.cos(a) * r, z = CZ + Math.sin(a) * r;
     if (x < TX0 + 1 || x > TX1 - 1 || z < TZ0 + 1 || z > TZ1 - 1 || rnd() < 0.7 * sstep(26, 47, r) || yardAt(x, z) > 0.3 + rnd() * 0.3 || blocked(x, z)) continue;
     put(x, z, (0.75 + 0.7 * fbm(x * 0.16, z * 0.16)) * R(0.8, 1.25), 0); }
   for (let i = 0; i < 5200; i++) { const r = 44 * Math.sqrt(rnd()), a = rnd() * 6.2832, x = CX + Math.cos(a) * r, z = CZ + Math.sin(a) * r, n = fbm(x * 0.09 + 20, z * 0.09);
     if (x < TX0 + 1 || x > TX1 - 1 || z < TZ0 + 1 || z > TZ1 - 1 || yardAt(x, z) > 0.2 || blocked(x, z) || (n < 0.52 && rdist(x, z, [HX - 2.5, HX + 2.5, HZ - 3.5, HZ + 3.5]) > 1.5)) continue; put(x, z, R(0.8, 1.3), 1); }
+  for (let i = 0; i < 4200; i++) { const p = RIV[2 + (rnd() * (RIV.length - 4) | 0)], a = rnd() * 6.2832, d = p.hw + 0.3 + 1.6 * Math.pow(rnd(), 1.6), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d;
+    if (x < TX0 + 1 || x > TX1 - 1 || z < TZ0 + 1 || z > TZ1 - 1 || blocked(x, z) || yardAt(x, z) > 0.5) continue; put(x, z, R(0.85, 1.45), 1); }
   const geos = [[tuftGeo(3, 0.2, 0.44, 0.055, 0.13), tuftGeo(3, 0.2, 0.44, 0.055, 0.13), tuftGeo(3, 0.16, 0.5, 0.05, 0.15)], [tuftGeo(4, 0.55, 1.0, 0.06, 0.12), tuftGeo(4, 0.5, 0.9, 0.06, 0.16)]];
   let gi = 0; for (const c of cells.values()) { const n = c.pts.length / 4, g = geos[c.kind], im = new THREE.InstancedMesh(g[gi++ % g.length], grassMat, n);
     for (let i = 0; i < n; i++) { const x = c.pts[i * 4], z = c.pts[i * 4 + 1], s = c.pts[i * 4 + 2]; _e.set(0, rnd() * 6.283, 0); _q.setFromEuler(_e); _m.compose(_p.set(x, hAt(x, z) - 0.02, z), _q, _sc.set(s, s, s)); im.setMatrixAt(i, _m); im.setColorAt(i, _c.set('#fff')); }
@@ -534,10 +565,39 @@ const waterMat = new THREE.ShaderMaterial({ uniforms: { uCol: { value: new THREE
   fragmentShader: `uniform vec3 uCol; uniform float uTime, uFlat; varying vec2 vUv;
     void main(){ float w = sin(vUv.y * 5.0 - uTime * 2.2 + sin(vUv.x * 9.0) * 1.5) * 0.5 + 0.5; float f = smoothstep(0.82, 0.9, w) * step(0.12, vUv.x) * step(vUv.x, 0.88); float e = 1.0 - smoothstep(0.0, 0.14, min(vUv.x, 1.0 - vUv.x));
       vec3 c = mix(uCol, vec3(1.0), f * 0.75); c = mix(c, uCol * 0.72, e * 0.8); gl_FragColor = vec4(c, 1.0); }` });
-{ const pts = D.stream.filter(p => p[0] > TX0 + 1 && p[0] < TX1 - 1 && p[1] > TZ0 + 1 && p[1] < TZ1 - 1).map(p => V3(p[0], 0, p[1])), cv = new THREE.CatmullRomCurve3(pts), N = 160, pos = [], uv = [], idx = []; let len = 0, prev = null;
-  for (let i = 0; i <= N; i++) { const p = cv.getPoint(i / N), t = cv.getTangent(i / N), nx = -t.z, nz = t.x, l = Math.hypot(nx, nz) || 1; if (prev) len += p.distanceTo(prev); prev = p;
-    for (const s of [-1, 1]) { const x = p.x + nx / l * s * 0.75, z = p.z + nz / l * s * 0.75; pos.push(x, Math.min(hAt(x, z), hAt(p.x, p.z)) + 0.06, z); uv.push(s * 0.5 + 0.5, len); } if (i) { const a = i * 2; idx.push(a - 2, a - 1, a, a - 1, a + 1, a); } }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); const m = new THREE.Mesh(g, waterMat); waterMat.side = THREE.DoubleSide; world.add(m); }
+// the stream's own surface: flat across, falling along the course; darker pools, shallow light edges, white water below each drop, streaks drifting downstream
+const riverMat = new THREE.ShaderMaterial({ uniforms: { uCol: waterMat.uniforms.uCol, uTime: waterMat.uniforms.uTime, uFlat: { value: 0 } },
+  vertexShader: `attribute vec4 aRiv; varying vec2 vUv; varying vec4 vR; varying vec3 vW; void main(){ vUv = uv; vR = aRiv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+  fragmentShader: `uniform vec3 uCol; uniform float uTime, uFlat; varying vec2 vUv; varying vec4 vR; varying vec3 vW;
+    float hs(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hs(i), hs(i + vec2(1, 0)), f.x), mix(hs(i + vec2(0, 1)), hs(i + vec2(1, 1)), f.x), f.y); }
+    void main(){
+      float e = abs(vUv.x * 2.0 - 1.0) / vR.x;           // 0 in the middle, 1 at the bank
+      float foam = vR.z, deep = clamp(vR.y * 2.2, 0.0, 1.0) * (1.0 - smoothstep(0.35, 1.0, e));
+      float tau = vUv.y - uTime;                          // drifts downstream at the local speed
+      vec3 shallow = mix(uCol, vec3(0.62, 0.53, 0.37), 0.42);
+      vec3 c = mix(shallow, uCol * 0.9, smoothstep(0.98, 0.55, e)); c = mix(c, uCol * 0.55, deep * 0.8);
+      float st = vn(vec2(vUv.x * 7.0, tau * 1.6)) * vn(vec2(vUv.x * 3.0 + 9.0, tau * 0.7));
+      float fo = vn(vec2(vUv.x * 9.0, tau * 5.0) + vec2(0.0, vn(vec2(vUv.x * 4.0, tau * 2.0)) * 2.0));
+      float white = smoothstep(0.74 - foam * 0.3, 0.86 - foam * 0.26, fo) * smoothstep(0.15, 0.55, foam);
+      float shore = smoothstep(0.86, 0.98, e) * smoothstep(0.6, 0.8, vn(vec2(vW.x * 3.0 + vW.z * 2.0, uTime * 0.6)));
+      float glint = smoothstep(0.9, 0.97, vn(vec2(vW.x * 6.0 + uTime * 0.7, vW.z * 6.0 - uTime * 0.5))) * (1.0 - foam);
+      if (uFlat > 0.5) {
+        c = e > 0.8 ? shallow : (deep > 0.5 ? uCol * 0.74 : uCol);
+        float s2 = step(0.68, st) * step(e, 0.7); c = mix(c, vec3(1.0), s2 * 0.6);
+        c = mix(c, vec3(1.0), step(0.5, white + shore * 0.6));
+      } else {
+        c = mix(c, c * 1.2 + 0.05, smoothstep(0.5, 0.85, st) * (0.35 + foam * 0.6) * (1.0 - e * 0.6));
+        c = mix(c, vec3(1.0), white * 0.85 + shore * 0.25 + glint * 0.4);
+      }
+      gl_FragColor = vec4(c, 1.0); }` });
+{ const pos = [], uv = [], rv = [], idx = [], C = [-1, -0.5, 0, 0.5, 1], NC = C.length; let tau = 0;
+  for (let i = 0; i < RIV.length; i++) { const p = RIV[i], a = RIV[Math.max(0, i - 1)], b = RIV[Math.min(RIV.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = -(b.z - a.z) / l, nz = (b.x - a.x) / l, W = p.hw + 0.4;
+    if (i) { const ds = RIVS[i] - RIVS[i - 1], sl = Math.max(0, RIV[i - 1].wl - p.wl) / ds; tau += ds / (0.35 + 2.6 * Math.min(1, sl * 3) + 0.4 * p.foam); }
+    for (const c of C) { pos.push(p.x + nx * c * W, p.wl, p.z + nz * c * W); uv.push(c * 0.5 + 0.5, tau); rv.push(p.hw / W, Math.min(1, p.dep), p.foam, 0); }
+    if (i) for (let q = 0; q < NC - 1; q++) { const a0 = (i - 1) * NC + q, a1 = a0 + 1, b0 = i * NC + q, b1 = b0 + 1; idx.push(a0, b0, a1, a1, b0, b1); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aRiv', new THREE.Float32BufferAttribute(rv, 4)); g.setIndex(idx);
+  const m = new THREE.Mesh(g, riverMat); riverMat.side = THREE.DoubleSide; waterMat.side = THREE.DoubleSide; world.add(m); }
 
 // ------------------------------------------------------------------ clouds, smoke, gulls, washing
 const CLOUDS = [];
@@ -578,6 +638,7 @@ const LEATL = LEATS[LEATS.length - 1], OPEN = 11, leatH = s => -1.8 - 0.2 * s / 
 function leatAt(s) { let i = 1; while (i < LEAT.length - 1 && LEATS[i] < s) i++; const a = LEAT[i - 1], b = LEAT[i], t = clamp((s - LEATS[i - 1]) / (LEATS[i] - LEATS[i - 1]), 0, 1), l = LEATS[i] - LEATS[i - 1]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, (b[0] - a[0]) / l, (b[1] - a[1]) / l]; }
 function rillNear(x, z) { let best = 1e9, bs = 0; for (let i = OPEN; i < LEAT.length - 1; i++) { const a = LEAT[i], b = LEAT[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1), d = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); if (d < best) { best = d; bs = LEATS[i] + t * (LEATS[i + 1] - LEATS[i]); } } return [best, leatH(bs)]; }
 const OVER = [[37.1, 15.6], [39.8, 14.9], [42.2, 14.1], [44.2, 13.3]], INTAKE = [-0.45, -23.15];
+{ const n = riverNear(44.2, 13.3); if (n) { const m = [(44.2 + n.x) / 2, (13.3 + n.z) / 2]; OVER.push(m, [n.x, n.z]); } }
 const newHide = (x, z) => pondD(x, z) < 0.35 || inR([26.3, 29.4, 11.95, 17.45], x, z) || inR([29.2, 37.7, 12.05, 13.35], x, z) || inR(FACE, x, z) || rillNear(x, z)[0] < 0.5 || segDist(OVER, x, z) < 0.35 || Math.hypot(x - INTAKE[0], z - INTAKE[1]) < 1.1;
 
 // new ground: pond basin, banks at the water, sunken platform in front of the vault, grass mound over the vault, trench for the rill
@@ -591,6 +652,14 @@ for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = TX0 + i * 
   if (x > 25.8 && x < 26.8 && Math.abs(z - 15) < 3.3) h = PITY - 0.04;
   const [rd, hr] = rillNear(x, z); if (rd < 0.9 && h > hr - 0.12) h = h + (hr - 0.12 - h) * (1 - sstep(0.35, 0.9, rd));
   TH2[k] = h; }
+carveRiver(TH2, false);
+// the overflow leaves the pond through a notch in the rim and only runs downhill to the stream
+const OVERY = (() => { const o = []; let y = WL - 0.03;
+  for (let i = 0; i < OVER.length - 1; i++) for (let t = 0; t < 1 - 1e-6; t += 0.05) { const x = OVER[i][0] + (OVER[i + 1][0] - OVER[i][0]) * t, z = OVER[i][1] + (OVER[i + 1][1] - OVER[i][1]) * t; y = Math.min(y, samp(TH2, x, z) + 0.02); o.push([x, z, y]); }
+  const e = OVER[OVER.length - 1]; o.push([e[0], e[1], Math.min(y, samp(TH2, e[0], e[1]) + 0.02)]); return o; })();
+for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = TX0 + i * DX, z = TZ0 + j * DX; if (x < 36 || x > 48 || z < 9 || z > 17) continue; let bd = 1e9, by = 0;
+  for (const q of OVERY) { const dd = Math.hypot(x - q[0], z - q[1]); if (dd < bd) { bd = dd; by = q[2]; } }
+  if (bd < 0.75) { const k = j * NX + i; TH2[k] = Math.min(TH2[k], by - 0.06 + sstep(0.2, 0.75, bd) * 0.4); } }
 const h2At = (x, z) => samp(TH2, x, z);
 const NEWG = new THREE.Group(); NEWG.visible = false; world.add(NEWG);
 const B2 = new Builder();
@@ -652,8 +721,8 @@ const RIB = [];                                         // water ribbons: [point
   for (const ox of [-0.35, 0.35]) B2.cyl('metal', [ix + ox, ih + 0.3, iz], [ix + ox, ih + 1.25, iz], 0.04, 0.04, 6);
   B2.box('metal', ix - 0.33, ix + 0.33, ih + 0.45, ih + 1.0, iz - 0.03, iz + 0.03); B2.cyl('metal', [ix - 0.38, ih + 1.25, iz], [ix + 0.38, ih + 1.25, iz], 0.04, 0.04, 6);
   B2.geo('dark', new THREE.TorusGeometry(0.2, 0.03, 6, 18), new THREE.Matrix4().makeTranslation(ix, ih + 1.5, iz)); B2.cyl('metal', [ix, ih + 1.25, iz], [ix, ih + 1.5, iz], 0.025, 0.025, 5);
-  const op = []; for (let i = 0; i < OVER.length - 1; i++) for (let t = 0; t < 1; t += 0.2) { const x = OVER[i][0] + (OVER[i + 1][0] - OVER[i][0]) * t, z = OVER[i][1] + (OVER[i + 1][1] - OVER[i][1]) * t; op.push([x, h2At(x, z) + 0.05, z]); }
-  op.push([OVER[3][0], h2At(OVER[3][0], OVER[3][1]) + 0.05, OVER[3][1]]); RIB.push({ pts: op, w: 0.35 });
+  const op = []; for (let i = 0; i < OVER.length - 1; i++) for (let t = 0; t < 1; t += 0.2) { const x = OVER[i][0] + (OVER[i + 1][0] - OVER[i][0]) * t, z = OVER[i][1] + (OVER[i + 1][1] - OVER[i][1]) * t; op.push([x, 0, z]); }
+  op.push([OVER[OVER.length - 1][0], 0, OVER[OVER.length - 1][1]]); { let y = WL - 0.03; for (const q of op) { y = Math.min(y, h2At(q[0], q[2]) + 0.03); q[1] = y; } } RIB.push({ pts: op, w: 0.35 });
   B2.box('stone', 36.85, 37.35, WL - 0.25, WL + 0.12, 15.1, 16.1);
   for (let i = 0; i < op.length; i += 2) for (const s of [-1, 1]) { const p = op[i], q = op[Math.min(i + 1, op.length - 1)], dx = q[0] - p[0], dz = q[2] - p[2], l = Math.hypot(dx, dz) || 1, x = p[0] - dz / l * 0.3 * s, z = p[2] + dx / l * 0.3 * s; B2.ball('rock', [x, h2At(x, z) + 0.05, z], 0.16, 0.1, 0.14, 0); } }
 // stones around the water, lilies
@@ -714,7 +783,7 @@ for (const t of TRUNKS) t.hidNew = inZone(t[0], t[1]) && (newHide(t[0], t[1]) ||
 
 // walking in the new design: swim in the pond, cross the deck and the footbridge, never through the vault wall or the rill
 function raisedAt(x, z) { if (inR(BRIDGE, x, z)) return bridgeY(x); if (inR(DECKR, x, z)) return DECKY; return null; }
-function surf(x, z) { if (!NEW) return [hAt(x, z), 0]; const r = raisedAt(x, z); if (r !== null) return [r, 2]; const g = hAt(x, z); return g < WL - 0.3 && pondD(x, z) < 0.3 ? [WL, 1] : [g, 0]; }
+function surf(x, z) { if (!NEW) return [wadeAt(x, z), 0]; const r = raisedAt(x, z); if (r !== null) return [r, 2]; const g = wadeAt(x, z); return g < WL - 0.3 && pondD(x, z) < 0.3 ? [WL, 1] : [g, 0]; }
 function newBlocked(x, z, rad) { return rdist(x, z, FACE) < rad * 0.6 || rillNear(x, z)[0] < 0.32 + rad * 0.4 || Math.hypot(x - 24.08, z - 15) < 0.15 + rad * 0.5 || Math.hypot(x - INTAKE[0], z - INTAKE[1]) < 0.9 + rad * 0.5; }
 function stepOK(ox, oz, nx, nz) { if (!NEW || (inR([28.9, 29.8, 15.0, 15.9], ox, oz) && inR([28.9, 29.8, 15.0, 15.9], nx, nz))) return true; const a = surf(ox, oz), b = surf(nx, nz); if ((a[1] === 2) !== (b[1] === 2)) { if (a[1] === 1 || b[1] === 1) return false; if (Math.abs(a[0] - b[0]) > 0.4) return false; } return true; }
 function setMode(on) {
@@ -872,7 +941,7 @@ function applyStyle(si) {
   scene.fog.color.set(S.fog); scene.fog.near = S.fogN; scene.fog.far = S.fogF;
   const u = skyMat.uniforms; u.cTop.value.set(S.sky[0]); u.cMid.value.set(S.sky[1]); u.cHor.value.set(S.sky[2]); u.cSun.value.set(S.sunC); u.sunDir.value.set(...S.sun).normalize(); u.bands.value = S.bands;
   const p = postMat.uniforms, P = S.post; p.mode.value = P.mode; p.inkCol.value.copy(srgb(P.ink)); p.paperCol.value.copy(srgb(P.paper)); p.aoCol.value.copy(srgb(P.ao)); p.lineA.value = P.lineA; p.lineW.value = P.lineW; p.aoA.value = P.aoA; p.grain.value = P.grain; p.vig.value = P.vig;
-  grassU.uFlat.value = si === 0 ? 1 : 0; waterMat.uniforms.uCol.value.set(PAL.water[si]);
+  grassU.uFlat.value = si === 0 ? 1 : 0; waterMat.uniforms.uCol.value.set(PAL.water[si]); riverMat.uniforms.uFlat.value = si === 0 ? 1 : 0;
   document.querySelectorAll('#styles button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.s === si)));
   recolorNew(si);
   try { history.replaceState(null, '', '#' + ['ink', 'soft', 'painted'][si] + (NEW ? '-new' : '')); } catch (e) {}
