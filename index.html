@@ -377,6 +377,11 @@ const groundGeo = (() => {
 })();
 const groundMat = new THREE.MeshToonMaterial({ color: '#fff', gradientMap: RAMPS[0] });
 const ground = reg(new THREE.Mesh(groundGeo, groundMat), { cast: false, id: 1 }); world.add(ground);
+const GCUT = { value: 0 }, CUTGL = 'if (uCut > 0.5 && ((vWP.x > 17.8 && vWP.x < 23.15 && vWP.z > 10.8 && vWP.z < 18.85) || (vWP.x > 26.38 && vWP.x < 27.0 && vWP.z > 10.3 && vWP.z < 19.36))) discard;';
+groundMat.onBeforeCompile = sh => { sh.uniforms.uCut = GCUT; sh.vertexShader = 'varying vec3 vWP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+  sh.fragmentShader = 'uniform float uCut; varying vec3 vWP;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n  ' + CUTGL); };
+{ const o = GEO.find(o => o.mesh === ground); o.gm.uniforms.uCut = GCUT; o.gm.vertexShader = 'varying vec3 vWP;\n' + o.gm.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n      vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+  o.gm.fragmentShader = 'uniform float uCut; varying vec3 vWP;\n' + o.gm.fragmentShader.replace('void main(){', 'void main(){ ' + CUTGL); }
 
 // painted ground map, one per style
 const GS = 2048, GPX = GS / (TX1 - TX0), GPZ = GS / (TZ1 - TZ0);
@@ -438,8 +443,12 @@ function stFace(ax, s, key, a, b0, b1, c0, c1) {            // storage faces (me
     const zc = RZAT(c1), pts = [[a, c0, b0], [a, c0, b1], [a, Math.max(t1, c0), b1]]; if (t0 >= c1 && zc > b0) pts.push([a, c1, zc]); pts.push([a, Math.max(t0, c0), b0]); B.poly(key, pts, { n: [s, 0, 0], uv: q => [q.z, q.y] }); return true; }
   if (ax === 1) { if (!(a > 19.6 && a <= 23.25 && b0 >= 0.3 && b1 <= 6.1)) return false; const t = Math.min(c1, RUN(a)); if (t >= c1) return false; if (t > c0) B.poly(key, [[b0, c0, a], [b1, c0, a], [b1, t, a], [b0, t, a]], { n: [0, 0, s], uv: q => [q.x, q.y] }); return true; }
   if (!(b0 >= 0.3 && b1 <= 6.1 && c0 >= 19.3 && c1 <= 23.25) || a <= RUN(c1)) return false; const zc = RZAT(a); if (zc > c0) B.poly(key, [[b0, a, c0], [b1, a, c0], [b1, a, zc], [b0, a, zc]], { n: [0, s, 0], uv: q => [q.x, q.z] }); return true; }
+const BB = B;
+// in the new design the outbuilding is the relax room: its floor, the partition and the closed door are today's only
+const B0 = new Builder(), OLDG = new THREE.Group(); world.add(OLDG);
+const obToday = (ax, a, b0, b1, c0, c1) => (ax === 2 && a === -120 && b0 >= 1765 && b1 <= 2330 && c0 >= 1065) || (ax === 0 && [1840, 2120, 2185].includes(a) && b0 === 1365) || (ax === 1 && (a === 1365 || a === 1380) && b0 >= 1780 && b1 <= 2315) || (ax === 2 && a === 120 && c0 === 1365 && c1 === 1380);
 for (const [ax, s, ci, a, b0, b1, c0, c1] of D.faces) {
-  const key = ci === 0 ? 'plaster' : 'interior'; if (stFace(ax, s, key, a / 100, b0 / 100, b1 / 100, c0 / 100, c1 / 100)) continue;
+  const key = ci === 0 ? 'plaster' : 'interior', B = obToday(ax, a, b0, b1, c0, c1) ? B0 : BB; if (stFace(ax, s, key, a / 100, b0 / 100, b1 / 100, c0 / 100, c1 / 100)) continue;
   if (ax === 0) B.poly(key, [[a / 100, c0 / 100, b0 / 100], [a / 100, c0 / 100, b1 / 100], [a / 100, c1 / 100, b1 / 100], [a / 100, c1 / 100, b0 / 100]], { n: [s, 0, 0], uv: q => [q.z, q.y] });
   else if (ax === 1) B.poly(key, [[b0 / 100, c0 / 100, a / 100], [b1 / 100, c0 / 100, a / 100], [b1 / 100, c1 / 100, a / 100], [b0 / 100, c1 / 100, a / 100]], { n: [0, 0, s], uv: q => [q.x, q.y] });
   else B.poly(key, [[b0 / 100, a / 100, c0 / 100], [b1 / 100, a / 100, c0 / 100], [b1 / 100, a / 100, c1 / 100], [b0 / 100, a / 100, c1 / 100]], { n: [0, s, 0], uv: q => [q.x, q.z] });
@@ -492,7 +501,8 @@ for (const gl of D.glass) { const [x0, x1, z0, z1, y0, y1] = gl.map(v => v / 100
     for (const [p, q, r, s] of [[z0, z0 + f, y0, y1], [z1 - f, z1, y0, y1], [z0, z1, y0, y0 + f], [z0, z1, y1 - f, y1], [zm - 0.03, zm + 0.03, y0, y1]]) B.box('frame', xc - dp, xc + dp, r, s, p, q); }
   else { const zc = (z0 + z1) / 2, xm = (x0 + x1) / 2; B.box('glass', x0, x1, y0, y1, zc - 0.012, zc + 0.012);
     for (const [p, q, r, s] of [[x0, x0 + f, y0, y1], [x1 - f, x1, y0, y1], [x0, x1, y0, y0 + f], [x0, x1, y1 - f, y1], [xm - 0.03, xm + 0.03, y0, y1]]) B.box('frame', p, q, r, s, zc - dp, zc + dp); } }
-for (const d of D.doors) { const [x0, x1, z0, z1, y0, y1] = d.map(v => v / 100); if (x1 - x0 < z1 - z0) { const xc = (x0 + x1) / 2; B.box('door', xc - 0.03, xc + 0.03, y0, y1, z0, z1); } else { const zc = (z0 + z1) / 2; B.box('door', x0, x1, y0, y1, zc - 0.03, zc + 0.03); } }
+for (const d of D.doors) { const [x0, x1, z0, z1, y0, y1] = d.map(v => v / 100), B = d[0] === 1765 ? B0 : BB; if (x1 - x0 < z1 - z0) { const xc = (x0 + x1) / 2; B.box('door', xc - 0.03, xc + 0.03, y0, y1, z0, z1); } else { const zc = (z0 + z1) / 2; B.box('door', x0, x1, y0, y1, zc - 0.03, zc + 0.03); } }
+B0.build(OLDG);
 
 // attic door in the sunk west gable (see BK above)
 { const { x, dz0, dz1, sill, dtop } = BK;
@@ -840,7 +850,7 @@ const POND = (() => { const out = [], N = PONDC.length; for (let i = 0; i < N; i
   for (let k = 0; k < 8; k++) { const t = k / 8; out.push([0, 1].map(j => 0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t * t + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t * t * t))); } } return out; })();
 function inPolyP(P, x, z) { let r = false; for (let k = 0, n = P.length; k < n; k++) { const a = P[k], b = P[(k + 1) % n]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) r = !r; } return r; }
 const pondD = (x, z) => (inPolyP(POND, x, z) ? -1 : 1) * segDist(POND, x, z, true);
-const SWIM = [28.45, 32.6, 11.2, 18.3], PIT = [26.5, 28.45, 12.2, 17.3], DECKR = [27.65, 29.25, 12.2, 17.1], BRIDGE = [29.25, 37.6, 12.2, 13.2], FACE = [26.0, 26.7, 11.8, 18.2];
+const SWIM = [28.45, 32.6, 11.2, 18.3], PIT = [26.9, 28.45, 10.9, 18.8], DECKR = [27.65, 29.25, 12.2, 17.1], BRIDGE = [29.25, 37.6, 12.2, 13.2], FACE = [26.4, 26.9, 10.33, 19.33];
 const inR = (r, x, z) => x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3];
 const bridgeY = x => -3.72 + 0.32 * Math.sin(Math.PI * clamp((x - BRIDGE[0]) / (BRIDGE[1] - BRIDGE[0]), 0, 1));
 // channel from the stream: buried pipe, then an open stone rill that ends in the waterfall
@@ -851,7 +861,7 @@ function leatAt(s) { let i = 1; while (i < LEAT.length - 1 && LEATS[i] < s) i++;
 function rillNear(x, z) { let best = 1e9, bs = 0; for (let i = OPEN; i < LEAT.length - 1; i++) { const a = LEAT[i], b = LEAT[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1), d = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); if (d < best) { best = d; bs = LEATS[i] + t * (LEATS[i + 1] - LEATS[i]); } } return [best, leatH(bs)]; }
 const OVER = [[37.1, 15.6], [39.8, 14.9], [42.2, 14.1], [44.2, 13.3]], INTAKE = [-0.45, -23.15];
 { const n = riverNear(44.2, 13.3); if (n) { const m = [(44.2 + n.x) / 2, (13.3 + n.z) / 2]; OVER.push(m, [n.x, n.z]); } }
-const newHide = (x, z) => pondD(x, z) < 0.35 || inR([26.3, 29.4, 11.95, 17.45], x, z) || inR([29.2, 37.7, 12.05, 13.35], x, z) || inR(FACE, x, z) || rillNear(x, z)[0] < 0.5 || segDist(OVER, x, z) < 0.35 || Math.hypot(x - INTAKE[0], z - INTAKE[1]) < 1.1;
+const newHide = (x, z) => pondD(x, z) < 0.35 || inR([26.3, 29.4, 10.3, 19.4], x, z) || inR([17.6, 23.4, 10.6, 19.1], x, z) || inR([29.2, 37.7, 12.05, 13.35], x, z) || inR(FACE, x, z) || rillNear(x, z)[0] < 0.5 || segDist(OVER, x, z) < 0.35 || Math.hypot(x - INTAKE[0], z - INTAKE[1]) < 1.1;
 
 // new ground: pond basin, banks at the water, sunken platform in front of the vault, grass mound over the vault, trench for the rill
 const TH2 = TH.slice();
@@ -859,9 +869,8 @@ for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = TX0 + i * 
   const k = j * NX + i; let h = TH[k]; const d = pondD(x, z);
   if (d < 0) { const e = sstep(0, 1.0, -d), plant = WL - 0.06 - 0.5 * e, sw = 1 - sstep(0, 0.6, rdist(x, z, SWIM)); h = plant * (1 - sw) + (WL - 2.0) * sw; }
   else { const w = 1 - sstep(0.6, 3.2, d); h = h * (1 - w) + (WL + 0.25) * w;
-    if (x >= 26.5) { const wp = 1 - sstep(0, 2.2, rdist(x, z, PIT)); h = h * (1 - wp) + PITY * wp; } }
-  if (x <= 26.0) { const u = Math.abs(z - 15); if (u < 3.2) { const hm = -1.0 - 1.3 * sstep(1.6, 3.2, u), wx = sstep(23.0, 23.6, x); h = Math.max(h, h + (hm - h) * wx); } }
-  if (x > 25.8 && x < 26.8 && Math.abs(z - 15) < 3.3) h = PITY - 0.04;
+    if (x >= 26.9) { const wp = 1 - sstep(0, 2.2, rdist(x, z, PIT)); h = h * (1 - wp) + PITY * wp; } }
+  if (x <= 26.9) { const u = Math.abs(z - 14.83); if (u < 6.2) { const hm = -1.25 - 1.4 * sstep(4.2, 6.2, u), wx = sstep(23.0, 23.6, x); h = Math.max(h, h + (hm - h) * wx); } }     // grass over both vaults (v3)
   const [rd, hr] = rillNear(x, z); if (rd < 0.9 && h > hr - 0.12) h = h + (hr - 0.12 - h) * (1 - sstep(0.35, 0.9, rd));
   TH2[k] = h; }
 const TH2P = TH2.slice(); carveRiver(TH2, false);
@@ -882,27 +891,136 @@ const B2 = new Builder();
 const hv = (x, z, s) => hash(x * 3.17 + s, z * 1.93 - s);                 // own random, so today's scene stays exactly as it was
 const bxR = (key, w, h, d, x, y, z, phi, oz = 0) => B2.geo(key, new THREE.BoxGeometry(w, h, d), new THREE.Matrix4().makeRotationY(phi).setPosition(x, y, z).multiply(new THREE.Matrix4().makeTranslation(0, 0, oz)));
 
-// vault end: stone face with the arch, protruding voussoirs, glazed arch with door, chimney through the grass roof
-const BAS_IN = new THREE.Matrix4().makeBasis(V3(0, 0, 1), V3(0, 1, 0), V3(-1, 0, 0)), BAS_OUT = new THREE.Matrix4().makeBasis(V3(0, 0, -1), V3(0, 1, 0), V3(1, 0, 0));
-const ACY = -3.7, AR = 1.95, ASP = 22.6 * Math.PI / 180;
-{ const sh = new THREE.Shape(); [[-3.2, -3.85], [3.2, -3.85], [3.2, -2.3], [2.3, -1.0], [-2.3, -1.0], [-3.2, -2.3]].forEach((p, i) => i ? sh.lineTo(p[0], p[1]) : sh.moveTo(p[0], p[1]));
-  const hole = new THREE.Path(); hole.moveTo(-1.8, -3.85); hole.lineTo(1.8, -3.85); hole.lineTo(1.8, ACY + AR * Math.sin(ASP)); hole.absarc(0, ACY, AR, ASP, Math.PI - ASP, false); hole.lineTo(-1.8, -3.85); sh.holes.push(hole);
-  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.6, bevelEnabled: false }); B2.geo('stone', g, BAS_IN.clone().setPosition(26.6, 0, 15), 1, 1); g.dispose();
-  const n = 11; for (let i = 0; i < n; i++) { const a0 = ASP + (Math.PI - 2 * ASP) * i / n + 0.006, a1 = ASP + (Math.PI - 2 * ASP) * (i + 1) / n - 0.006, v = new THREE.Shape(), R2 = AR + 0.4;
-    v.moveTo(Math.cos(a0) * AR, ACY + Math.sin(a0) * AR); v.lineTo(Math.cos(a0) * R2, ACY + Math.sin(a0) * R2); v.lineTo(Math.cos(a1) * R2, ACY + Math.sin(a1) * R2); v.lineTo(Math.cos(a1) * AR, ACY + Math.sin(a1) * AR);
-    const gv = new THREE.ExtrudeGeometry(v, { depth: 0.72, bevelEnabled: false }); B2.geo('slab', gv, BAS_IN.clone().setPosition(26.6 + (i % 2 ? 0.06 : 0.11), 0, 15)); gv.dispose(); }
-  const gl = new THREE.Shape(); gl.moveTo(-1.8, -3.8); gl.lineTo(1.8, -3.8); gl.lineTo(1.8, ACY + AR * Math.sin(ASP)); gl.absarc(0, ACY, AR, ASP, Math.PI - ASP, false); gl.lineTo(-1.8, -3.8);
-  const gg = new THREE.ShapeGeometry(gl, 16); B2.geo('glow', gg, BAS_OUT.clone().setPosition(26.25, 0, 15)); gg.dispose();
-  for (const u of [-0.6, 0.6]) B2.box('oldwood', 26.26, 26.36, -3.8, ACY + Math.sqrt(AR * AR - u * u) - 0.02, 15 + u - 0.05, 15 + u + 0.05);
-  B2.box('oldwood', 26.26, 26.36, -2.5, -2.43, 13.52, 16.48); B2.box('oldwood', 26.26, 26.36, -3.8, -3.72, 13.22, 16.78);
-  B2.box('metal', 26.36, 26.42, -2.9, -2.78, 15.42, 15.48);
-  B2.box('slab', 26.25, 26.8, -3.86, -3.79, 13.1, 16.9);
-  const cy0 = h2At(24.08, 15) - 0.3; B2.cyl('metal', [24.08, cy0, 15], [24.08, 0.62, 15], 0.09, 0.09, 10, false); B2.cyl('dark', [24.08, 0.62, 15], [24.08, 0.78, 15], 0.16, 0.05, 10, false); }
+// v3 design (blender/build_scene.py, the "double vault"): two barrel vaults under the outbuilding and the grass mound east of it, the cool room in the north vault, rest room and sauna in the south one,
+// a spiral stair up into the outbuilding, which becomes the relax room; the end face toward the pond has two glazed arches, the north one with the door. Heights here are absolute (the script's + 1.2 below)
+const VF = -3.8, VSP = -2.8, VCR = -1.75, VRV = (1.6 * 1.6 + (VCR - VSP) ** 2) / (2 * (VCR - VSP)), VCY = VCR - VRV, VA0 = Math.asin((VSP - VCY) / VRV);
+const VZN = 12.93, VZS = 16.73, VWN = [10.73, 11.33], VWC = [14.53, 15.13], VWS = [18.33, 18.93], VXW = 18.05, VXE = 26.4, VXF = 26.9;
+const VOPEN = [[20.0, 21.2], [22.3, 23.5]], SAUX = 23.8, STR = { x: 18.9, z: 12.93, r: 0.8, w: 0.875 }, RLX = { x0: 17.8, x1: 23.15, z0: 10.8, z1: 18.85, y: -1.18 };
+const OBR = [17.65, 23.32, 10.66, 19.0], WDOOR = [15.42, 16.69], VDOOR = [VZN - 0.45, VZN + 0.45], SDOOR = [15.25, 15.95], OBENV = SOLIDS[3].slice();
+const arcH = (zc, z) => VCY + Math.sqrt(Math.max(0, VRV * VRV - (z - zc) * (z - zc)));
+const VSEG = 18, vAng = i => VA0 + (Math.PI - 2 * VA0) * i / VSEG, VLIN = VCY + VRV * Math.sin(vAng(2));      // the passages through the middle wall are as high as the second ring of the vaults
+const RLXB = [[21.9, 22.95, 15.6, 17.6], [20.0, 20.7, 14.05, 14.75], [20.0, 20.7, 17.05, 17.75], [20.9, 21.6, 15.4, 16.6], [19.0, 21.2, 18.5, 18.85]];
+const VLTB = [[18.6, 20.6, 16.0, 16.7], [18.6, 20.6, 17.2, 17.9], [24.0, 26.0, 11.33, 11.78], [21.18, 21.23, 11.33, 12.28], [22.65, 23.15, 12.72, 13.12]];
+const VLTC = [[24.3, 15.6, 0.12], [22.9, 12.05, 0.64], [21.1, 17.0, 0.24], [25.9, 14.1, 0.24], [18.4, 15.45, 0.27], [22.8, 11.4, 0.26]];
+function vCeil(key, zc, x0, x1, r, skip) {               // inner face of a barrel vault, ring by ring; skip(xa, xb, ring) leaves a cell out
+  const nx = skip ? Math.max(1, Math.round((x1 - x0) / 0.0625)) : 1;
+  for (let i = 0; i < VSEG; i++) { const a = vAng(i), b = vAng(i + 1), am = (a + b) / 2, za = zc + r * Math.cos(a), ya = VCY + r * Math.sin(a), zb = zc + r * Math.cos(b), yb = VCY + r * Math.sin(b);
+    for (let k = 0; k < nx; k++) { const xa = x0 + (x1 - x0) * k / nx, xb = x0 + (x1 - x0) * (k + 1) / nx; if (skip && skip(xa, xb, i, za, zb)) continue;
+      B2.poly(key, [[xa, ya, za], [xb, ya, za], [xb, yb, zb], [xa, yb, zb]], { n: [0, -Math.sin(am), -Math.cos(am)] }); } } }
+const inStair = (x, z) => Math.hypot(x - STR.x, z - STR.z) < STR.w;
+// the vaults: ceilings (cut for the stair and the passages), walls under the springing, west end walls, floors
+{ const xsN = [VXW, 19.8, 20.0, 21.2, 22.3, 23.5, VXE], xsS = [VXW, 20.0, 21.2, 22.3, 23.5, VXE], isOpen = (a, b) => VOPEN.some(o => Math.abs(o[0] - a) < 1e-6 && Math.abs(o[1] - b) < 1e-6);
+  for (let k = 0; k < xsN.length - 1; k++) { const a = xsN[k], b = xsN[k + 1], op = isOpen(a, b);
+    vCeil('stone', VZN, a, b, VRV, k === 0 ? (xa, xb, i, za, zb) => inStair(xa, za) && inStair(xb, za) && inStair(xa, zb) && inStair(xb, zb) : op ? (xa, xb, i) => i < 2 : null); }
+  for (let k = 0; k < xsS.length - 1; k++) { const a = xsS[k], b = xsS[k + 1]; vCeil('stone', VZS, a, b, VRV, isOpen(a, b) ? (xa, xb, i) => i >= VSEG - 2 : null); }
+  const wallZ = (z, nz, segs) => { for (const [a, b] of segs) B2.poly('stone', [[a, VF, z], [b, VF, z], [b, VSP, z], [a, VSP, z]], { n: [0, 0, nz] }); };
+  const mid = [[VXW, 20.0], [21.2, 22.3], [23.5, VXE]];
+  wallZ(VWN[1], 1, [[VXW, VXE]]); wallZ(VWC[0], -1, mid); wallZ(VWC[1], 1, mid); wallZ(VWS[0], -1, [[VXW, VXE]]);
+  for (const zc of [VZN, VZS]) { const p = [[VXW, VF, zc - 1.6], [VXW, VF, zc + 1.6]]; for (let i = 0; i <= VSEG; i++) { const a = vAng(i); p.push([VXW, VCY + VRV * Math.sin(a), zc + VRV * Math.cos(a)]); } B2.poly('stone', p, { n: [1, 0, 0] }); }
+  B2.poly('slab', [[VXW, VF, VWN[1]], [VXE, VF, VWN[1]], [VXE, VF, VWC[0]], [VXW, VF, VWC[0]]], { n: [0, 1, 0] }); B2.poly('slab', [[VXW, VF, VWC[1]], [VXE, VF, VWC[1]], [VXE, VF, VWS[0]], [VXW, VF, VWS[0]]], { n: [0, 1, 0] });
+  // passages: floor, lintel and the two cheeks, which also close the vault cells left out above them
+  const zN1 = VZN + VRV * Math.cos(vAng(1)), zN2 = VZN + VRV * Math.cos(vAng(2)), yR1 = VCY + VRV * Math.sin(vAng(1)), zS1 = VZS - VRV * Math.cos(vAng(1)), zS2 = VZS - VRV * Math.cos(vAng(2));
+  for (const [a, b] of VOPEN) { B2.poly('slab', [[a, VF, VWC[0]], [b, VF, VWC[0]], [b, VF, VWC[1]], [a, VF, VWC[1]]], { n: [0, 1, 0] }); B2.poly('stone', [[a, VLIN, zN2], [b, VLIN, zN2], [b, VLIN, zS2], [a, VLIN, zS2]], { n: [0, -1, 0] });
+    for (const [x, nx] of [[a, 1], [b, -1]]) B2.poly('stone', [[x, VLIN, zN2], [x, yR1, zN1], [x, VSP, VWC[0]], [x, VF, VWC[0]], [x, VF, VWC[1]], [x, VSP, VWC[1]], [x, yR1, zS1], [x, VLIN, zS2]], { n: [nx, 0, 0] }); } }
+// end face toward the pond: ashlar wall with two arches, voussoir rings, coping
+const BAS_IN = new THREE.Matrix4().makeBasis(V3(0, 0, 1), V3(0, 1, 0), V3(-1, 0, 0));
+{ const sh = new THREE.Shape(); [[10.33, VF - 0.5], [19.33, VF - 0.5], [19.33, -1.15], [10.33, -1.15]].forEach((p, i) => i ? sh.lineTo(p[0], p[1]) : sh.moveTo(p[0], p[1]));
+  for (const zc of [VZN, VZS]) { const h = new THREE.Path(); h.moveTo(zc - 1.6, VF); h.lineTo(zc + 1.6, VF); h.lineTo(zc + 1.6, VSP); h.absarc(zc, VCY, VRV, VA0, Math.PI - VA0, false); h.lineTo(zc - 1.6, VF); sh.holes.push(h); }
+  const g = new THREE.ExtrudeGeometry(sh, { depth: VXF - VXE, bevelEnabled: false, curveSegments: 24 }); B2.geo('stone', g, BAS_IN.clone().setPosition(VXF, 0, 0), 1, 1); g.dispose();
+  for (const zc of [VZN, VZS]) { const n = 13; for (let i = 0; i < n; i++) { const a0 = VA0 + (Math.PI - 2 * VA0) * i / n + 0.004, a1 = VA0 + (Math.PI - 2 * VA0) * (i + 1) / n - 0.004, v = new THREE.Shape(), R2 = VRV + 0.45;
+    v.moveTo(zc + Math.cos(a0) * VRV, VCY + Math.sin(a0) * VRV); v.lineTo(zc + Math.cos(a0) * R2, VCY + Math.sin(a0) * R2); v.lineTo(zc + Math.cos(a1) * R2, VCY + Math.sin(a1) * R2); v.lineTo(zc + Math.cos(a1) * VRV, VCY + Math.sin(a1) * VRV);
+    const d = 0.09 + (i % 2) * 0.03, gv = new THREE.ExtrudeGeometry(v, { depth: d, bevelEnabled: false }); B2.geo('slab', gv, BAS_IN.clone().setPosition(VXF - 0.02 + d, 0, 0)); gv.dispose(); } }
+  B2.box('slab', VXF - 0.05, VXF + 0.12, -1.15, -1.05, 10.28, 19.38); }
+// glazing in both arches: the north one (cool room) with the door, open outwards; the south one (sauna) fixed, warm
+{ const gx = VXE + 0.05, za = Math.acos(-0.45 / VRV), zb = Math.acos(0.45 / VRV), arc = (zc, a0, a1, n) => { const p = []; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; p.push([gx, VCY + VRV * Math.sin(a), zc + VRV * Math.cos(a)]); } return p; };
+  B2.poly('glass', [[gx, VF, VZN - 1.6], [gx, VF, VDOOR[0]], ...arc(VZN, za, Math.PI - VA0, 10)], { n: [1, 0, 0] });
+  B2.poly('glass', [[gx, VF, VDOOR[1]], [gx, VF, VZN + 1.6], ...arc(VZN, VA0, zb, 10)], { n: [1, 0, 0] });
+  B2.poly('glass', [[gx, -1.92, VDOOR[1]], ...arc(VZN, zb, za, 6), [gx, -1.92, VDOOR[0]]], { n: [1, 0, 0] });
+  B2.poly('glow', [[gx, VF, VZS - 1.6], [gx, VF, VZS + 1.6], ...arc(VZS, VA0, Math.PI - VA0, 18)], { n: [1, 0, 0] });
+  for (const z of VDOOR) B2.box('oldwood', gx - 0.03, gx + 0.04, VF, arcH(VZN, z) - 0.02, z - 0.04, z + 0.04);
+  B2.box('oldwood', gx - 0.03, gx + 0.04, -1.96, -1.9, VDOOR[0], VDOOR[1]);
+  for (const zc of [VZN, VZS]) { B2.box('oldwood', gx - 0.03, gx + 0.04, VF, VF + 0.06, zc - 1.6, zc + 1.6); if (zc === VZS) for (const u of [-0.6, 0.6]) B2.box('oldwood', gx - 0.03, gx + 0.04, VF, arcH(zc, zc + u) - 0.02, zc + u - 0.04, zc + u + 0.04); }
+  const L = 0.86, ph = 0.175, cx = gx + 0.02 + L / 2 * Math.cos(ph), cz = VDOOR[0] - L / 2 * Math.sin(ph);           // the door leaf, swung open outwards on its north hinge
+  bxR('glass', L - 0.06, 1.8, 0.015, cx, VF + 0.95, cz, ph); for (const y of [VF + 0.05, VF + 1.85]) bxR('oldwood', L, 0.06, 0.05, cx, y, cz, ph);
+  for (const s of [-1, 1]) bxR('oldwood', 0.05, 1.86, 0.05, cx + s * (L / 2 - 0.025) * Math.cos(ph), VF + 0.95, cz - s * (L / 2 - 0.025) * Math.sin(ph), ph); }
+// cool room (north vault): rain shower with a glass screen, cold tub, bench with towels, a plant by the door
+{ const z0 = VWN[1];
+  B2.cyl('metal', [20.75, VF + 0.9, z0 + 0.03], [20.75, -2.82, z0 + 0.03], 0.018, 0.018, 6); B2.cyl('metal', [20.75, -2.82, z0 + 0.03], [20.75, -2.32, z0 + 0.45], 0.015, 0.015, 6); B2.cyl('metal', [20.75, -2.36, z0 + 0.45], [20.75, -2.32, z0 + 0.45], 0.16, 0.16, 16, false);
+  B2.cyl('metal', [20.75, VF + 1.05, z0 + 0.03], [20.75, VF + 1.05, z0 + 0.09], 0.035, 0.035, 10, false);
+  for (let k = 0; k < 5; k++) { const za = z0 + 0.95 * k / 5, zb = z0 + 0.95 * (k + 1) / 5, ta = Math.min(-1.8, arcH(VZN, za) - 0.04), tb = Math.min(-1.8, arcH(VZN, zb) - 0.04);
+    for (const s of [1, -1]) B2.poly('glass', [[21.2, VF, za], [21.2, VF, zb], [21.2, tb, zb], [21.2, ta, za]], { n: [s, 0, 0] }); }
+  B2.box('slab', 20.3, 21.2, VF + 0.004, VF + 0.014, z0, z0 + 0.95);
+  const TX = 22.9, TZ = z0 + 0.72, TR = 0.62, TH = 1.1;
+  B2.cyl('oldwood', [TX, VF, TZ], [TX, VF + TH, TZ], TR, TR, 28, false); B2.cyl('water', [TX, VF + TH, TZ], [TX, VF + TH + 0.012, TZ], TR - 0.06, TR - 0.06, 28, false);
+  for (const y of [VF + 0.18, VF + 0.88]) B2.geo('metal', new THREE.TorusGeometry(TR + 0.012, 0.015, 4, 36), new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(TX, y, TZ));
+  B2.box('oldwood', TX - 0.25, TX + 0.25, VF, VF + 0.35, TZ + TR + 0.05, TZ + TR + 0.45);
+  B2.box('oldwood', 24.0, 26.0, VF + 0.42, VF + 0.47, z0, z0 + 0.45); for (const x of [24.1, 25.9]) B2.box('oldwood', x - 0.04, x + 0.04, VF, VF + 0.42, z0 + 0.05, z0 + 0.4);
+  [24.3, 24.8, 25.3, 25.8].forEach((x, i) => { B2.cyl('metal', [x, -2.95, z0], [x, -2.93, z0 + 0.08], 0.012, 0.012, 5); if (i < 3) B2.box(['white', 'tentA', 'tentB'][i], x - 0.17, x + 0.17, -3.28, -2.95, z0 + 0.02, z0 + 0.07); });
+  B2.box('white', 24.4, 24.8, VF + 0.47, VF + 0.55, z0 + 0.05, z0 + 0.38); B2.box('tentB', 24.42, 24.78, VF + 0.55, VF + 0.63, z0 + 0.07, z0 + 0.36);
+  B2.cyl('dirt2', [25.9, VF, 14.1], [25.9, VF + 0.42, 14.1], 0.17, 0.22, 14, false); for (let k = 0; k < 9; k++) { const a = k * 0.7; B2.ball('bush', [25.9 + 0.16 * Math.cos(a), VF + 0.6 + 0.08 * (k % 3), 14.1 + 0.16 * Math.sin(a)], 0.16, 0.22, 0.12, 1); } }
+// rest room (south vault, west part): two loungers, side table with tea, rug, a plant
+{ for (const z0 of [16.0, 17.2]) { B2.box('oldwood', 18.6, 20.6, VF + 0.2, VF + 0.3, z0, z0 + 0.7); for (const x of [18.7, 20.5]) B2.box('oldwood', x - 0.03, x + 0.03, VF, VF + 0.2, z0 + 0.05, z0 + 0.65);
+    B2.box('ivory', 18.95, 20.6, VF + 0.3, VF + 0.38, z0 + 0.03, z0 + 0.67); B2.box('canvas', 18.6, 19.05, VF + 0.3, VF + 0.5, z0 + 0.03, z0 + 0.67); }
+  B2.cyl('oldwood', [21.1, VF, 17.0], [21.1, VF + 0.42, 17.0], 0.22, 0.22, 18, false); B2.cyl('ivory', [21.05, VF + 0.42, 16.95], [21.05, VF + 0.55, 16.95], 0.07, 0.05, 10, false); B2.cyl('ivory', [21.2, VF + 0.42, 17.08], [21.2, VF + 0.5, 17.08], 0.035, 0.04, 8, false);
+  B2.box('straw', 18.5, 21.5, VF + 0.004, VF + 0.012, 15.5, 18.1);
+  B2.cyl('dirt2', [18.4, VF, 15.45], [18.4, VF + 0.5, 15.45], 0.2, 0.25, 14, false); for (let k = 0; k < 12; k++) { const a = k * 0.55; B2.ball('bush', [18.4 + 0.2 * Math.cos(a), VF + 0.75 + 0.12 * (k % 4), 15.45 + 0.2 * Math.sin(a)], 0.18, 0.28, 0.13, 1); } }
+// sauna (south vault, east part): timber front with a glass door (open) and a glass panel, wood lining, duckboards, two benches, stove with stones, flue up through the mound
+{ for (let zb = VWC[1]; zb < VWS[0] - 0.01; zb += 0.095) { const z0 = zb, z1 = Math.min(zb + 0.095, VWS[0]), top = arcH(VZS, (z0 + z1) / 2) - 0.01;
+    if (z1 > SDOOR[0] && z0 < SDOOR[1]) continue; const segs = z1 > 16.1 && z0 < 17.4 ? [[VF, VF + 0.9], [VF + 1.9, top]] : [[VF, top]];
+    for (const [h0, h1] of segs) if (h1 > h0 + 0.01) B2.box('wood', SAUX, SAUX + 0.08, h0, h1, z0 + 0.003, z1 - 0.003); }
+  B2.box('glass', SAUX + 0.02, SAUX + 0.035, VF + 0.9, VF + 1.9, 16.1, 17.4);
+  bxR('glass', 0.66, 1.78, 0.015, SAUX - 0.34, VF + 0.92, SDOOR[1] - 0.02, 0); for (const y of [VF + 0.05, VF + 1.8]) B2.box('oldwood', SAUX - 0.68, SAUX, y - 0.03, y + 0.03, SDOOR[1] - 0.045, SDOOR[1]);
+  B2.cyl('oldwood', [SAUX - 0.6, VF + 0.95, SDOOR[1] - 0.06], [SAUX - 0.6, VF + 1.25, SDOOR[1] - 0.06], 0.02, 0.02, 6);
+  vCeil('wood', VZS, SAUX + 0.08, VXE - 0.02, VRV - 0.03); B2.box('wood', SAUX + 0.08, VXE - 0.02, VF, VSP, VWC[1], VWC[1] + 0.03); B2.box('wood', SAUX + 0.08, VXE - 0.02, VF, VSP, VWS[0] - 0.03, VWS[0]);
+  for (let x = SAUX + 0.1; x < VXE - 0.1; x += 0.12) B2.box('wood', x, x + 0.09, VF, VF + 0.03, VWC[1] + 0.05, 16.9);
+  for (const [z0, z1, t] of [[17.5, VWS[0] - 0.03, 1.05], [16.9, 17.5, 0.55]]) { for (let z = z0; z < z1 - 0.02; z += 0.1) B2.box('wood', SAUX + 0.1, VXE - 0.05, VF + t - 0.035, VF + t, z, Math.min(z + 0.085, z1)); B2.box('oldwood', SAUX + 0.1, VXE - 0.05, VF, VF + t - 0.035, z0, z0 + 0.025); }
+  B2.box('black', 24.0, 24.5, VF, VF + 0.75, 15.35, 15.85); B2.box('glow', 24.18, 24.32, VF + 0.15, VF + 0.35, 15.85, 15.87);
+  for (let k = 0; k < 14; k++) B2.ball('rock', [24.25 + (hv(k, 1, 51) - 0.5) * 0.36, VF + 0.8 + hv(k, 2, 52) * 0.14, 15.6 + (hv(k, 3, 53) - 0.5) * 0.36], 0.07, 0.06, 0.07, 0);
+  B2.cyl('metal', [24.25, VF + 0.75, 15.6], [24.25, 0.7, 15.6], 0.08, 0.08, 10, false); B2.cyl('dark', [24.25, 0.7, 15.6], [24.25, 0.86, 15.6], 0.16, 0.05, 10, false);
+  B2.box('wood', 23.92, 24.58, VF, VF + 0.9, 15.9, 15.92);
+  B2.cyl('oldwood', [25.0, VF + 0.55, 16.95], [25.0, VF + 0.78, 16.95], 0.13, 0.15, 12, false); B2.cyl('oldwood', [25.0, VF + 0.7, 16.95], [25.25, VF + 1.0, 16.75], 0.012, 0.012, 5);
+  B2.box('glow', SAUX + 0.15, VXE - 0.1, VF + 0.95, VF + 0.98, 17.53, 17.56); }
+// spiral stair from the cool room up into the relax room: pole, 15 treads, balusters and a handrail; the stairwell through the fill
+{ const { x: SX, z: SZ, r: SR } = STR, F = RLX.y, RISE = (F - VF) / 16, TH0 = Math.PI / 2;
+  B2.cyl('metal', [SX, VF, SZ], [SX, F + 0.95, SZ], 0.06, 0.06, 10, false);
+  for (let i = 0; i < 15; i++) { const h = VF + RISE * (i + 1), am = TH0 + 2 * Math.PI * (i + 0.5) / 15, a0 = am - 0.2618, a1 = am + 0.2618, pts = [[SX + 0.07 * Math.cos(am), h, SZ + 0.07 * Math.sin(am)]];
+    for (let k = 0; k < 7; k++) { const a = a0 + (a1 - a0) * k / 6; pts.push([SX + SR * Math.cos(a), h, SZ + SR * Math.sin(a)]); } B2.slab('wood', pts, 0.045);
+    const bx = SX + (SR - 0.04) * Math.cos(a0 + 0.08), bz = SZ + (SR - 0.04) * Math.sin(a0 + 0.08); B2.cyl('metal', [bx, h, bz], [bx, h + 0.92, bz], 0.012, 0.012, 4); }
+  let prev = null; for (let i = 0; i <= 48; i++) { const t = i / 48, a = TH0 + 2 * Math.PI * t - 0.2618, p = [SX + (SR - 0.04) * Math.cos(a), VF + RISE * (0.5 + t * 15) + 0.92, SZ + (SR - 0.04) * Math.sin(a)]; if (prev) B2.cyl('oldwood', prev, p, 0.025, 0.025, 6); prev = p; }
+  const W = STR.w; for (let k = 0; k < 48; k++) { const a0 = 2 * Math.PI * k / 48, a1 = 2 * Math.PI * (k + 1) / 48, am = (a0 + a1) / 2, p0 = [SX + W * Math.cos(a0), SZ + W * Math.sin(a0)], p1 = [SX + W * Math.cos(a1), SZ + W * Math.sin(a1)];
+    const b0 = Math.min(arcH(VZN, p0[1]), -1.35) - 0.03, b1 = Math.min(arcH(VZN, p1[1]), -1.35) - 0.03;
+    B2.poly('plaster', [[p0[0], b0, p0[1]], [p1[0], b1, p1[1]], [p1[0], F, p1[1]], [p0[0], F, p0[1]]], { n: [-Math.cos(am), 0, -Math.sin(am)] }); } }
+// the relax room (today's outbuilding, upstairs): oak floor with the stair hole and its landing, railing round the hole, glazed west door, tie beams, day bed, armchairs, table, shelf, lamp, plant
+{ const F = RLX.y, { x: SX, z: SZ } = STR, W = STR.w, d2r = Math.PI / 180;
+  const sh = new THREE.Shape(); [[RLX.x0, RLX.z0], [RLX.x1, RLX.z0], [RLX.x1, RLX.z1], [RLX.x0, RLX.z1]].forEach(([x, z], i) => i ? sh.lineTo(x, -z) : sh.moveTo(x, -z));
+  const hole = new THREE.Path(); for (let d = 140; d <= 453; d += 4) { const a = d * d2r; d === 140 ? hole.moveTo(SX + W * Math.cos(a), -(SZ + W * Math.sin(a))) : hole.lineTo(SX + W * Math.cos(a), -(SZ + W * Math.sin(a))); }
+  hole.lineTo(SX + 0.07 * Math.cos(453 * d2r), -(SZ + 0.07 * Math.sin(453 * d2r))); hole.lineTo(SX + 0.07 * Math.cos(140 * d2r), -(SZ + 0.07 * Math.sin(140 * d2r))); sh.holes.push(hole);
+  const fg = new THREE.ShapeGeometry(sh, 1); B2.geo('wood', fg, new THREE.Matrix4().makeBasis(V3(1, 0, 0), V3(0, 0, -1), V3(0, 1, 0)).setPosition(0, F, 0)); fg.dispose();
+  B2.box('wood', OBR[0], RLX.x0, F - 0.02, F, 14.11, 16.69);
+  for (let k = 0; k <= 20; k++) { const a = (140 + k * 15) * d2r; B2.cyl('metal', [SX + 0.92 * Math.cos(a), F, SZ + 0.92 * Math.sin(a)], [SX + 0.92 * Math.cos(a), F + 0.95, SZ + 0.92 * Math.sin(a)], 0.014, 0.014, 4); }
+  let prev = null; for (let d = 140; d <= 440; d += 6) { const a = d * d2r, p = [SX + 0.92 * Math.cos(a), F + 0.97, SZ + 0.92 * Math.sin(a)]; if (prev) B2.cyl('oldwood', prev, p, 0.025, 0.025, 6); prev = p; }
+  const ar = 141.5 * d2r; for (const r of [0.16, 0.42, 0.68]) B2.cyl('metal', [SX + r * Math.cos(ar), F, SZ + r * Math.sin(ar)], [SX + r * Math.cos(ar), F + 0.95, SZ + r * Math.sin(ar)], 0.014, 0.014, 4);
+  B2.cyl('oldwood', [SX + 0.08 * Math.cos(ar), F + 0.97, SZ + 0.08 * Math.sin(ar)], [SX + 0.92 * Math.cos(ar), F + 0.97, SZ + 0.92 * Math.sin(ar)], 0.025, 0.025, 6);
+  // glazed west door: fixed half, sliding half pushed open behind it
+  B2.box('glass', 17.7, 17.72, F, 0.97, 14.11, WDOOR[0]); for (const z of [14.11, WDOOR[0]]) B2.box('oldwood', 17.67, 17.75, F, 1.0, z - 0.035, z + 0.035); B2.box('oldwood', 17.67, 17.75, 0.97, 1.0, 14.11, 16.69); B2.box('oldwood', 17.67, 17.75, 0.97, 1.0, 16.65, 16.69);
+  B2.box('glass', 17.84, 17.86, F + 0.02, 0.95, 14.18, WDOOR[0] + 0.05); for (const z of [14.18, WDOOR[0] + 0.05]) B2.box('oldwood', 17.82, 17.88, F + 0.02, 0.95, z - 0.03, z + 0.03);
+  for (const z of [12.46, 15.11, 17.76]) B2.box('oldwood', RLX.x0, RLX.x1, 1.22, 1.37, z - 0.08, z + 0.08);
+  B2.box('oldwood', 21.9, 22.95, F, F + 0.38, 15.6, 17.6); B2.box('ivory', 21.92, 22.93, F + 0.38, F + 0.55, 15.62, 17.58);
+  [15.95, 16.55, 17.15].forEach((z, k) => B2.box(['tentB', 'tentA', 'tentB'][k], 22.6, 22.9, F + 0.55, F + 0.92, z - 0.27, z + 0.27)); B2.box('tentC', 21.95, 22.6, F + 0.55, F + 0.57, 16.9, 17.55);
+  B2.box('straw', 19.8, 22.6, F + 0.004, F + 0.012, 14.2, 17.8);
+  for (const z of [14.4, 17.4]) { B2.box('canvas', 20.0, 20.7, F, F + 0.42, z - 0.35, z + 0.35); B2.box('canvas', 20.0, 20.18, F + 0.42, F + 0.85, z - 0.35, z + 0.35); }
+  B2.box('oldwood', 20.9, 21.6, F + 0.3, F + 0.36, 15.4, 16.6); for (const x of [20.95, 21.55]) for (const z of [15.45, 16.55]) B2.box('oldwood', x - 0.025, x + 0.025, F, F + 0.3, z - 0.025, z + 0.025);
+  B2.cyl('ivory', [21.2, F + 0.36, 15.8], [21.2, F + 0.45, 15.8], 0.04, 0.04, 8, false); B2.cyl('dirt2', [21.35, F + 0.36, 16.25], [21.35, F + 0.42, 16.25], 0.06, 0.12, 12, false);
+  const s1 = RLX.z1; B2.box('oldwood', 19.0, 21.2, F, F + 1.9, s1 - 0.04, s1); for (const x of [19.0, 21.17]) B2.box('oldwood', x, x + 0.03, F, F + 1.9, s1 - 0.35, s1);
+  for (let k = 0; k < 4; k++) { const y = F + 0.05 + k * 0.47; B2.box('oldwood', 19.03, 21.17, y, y + 0.03, s1 - 0.33, s1 - 0.04);
+    for (let j = 0; j < 14; j++) { const x0 = 19.1 + j * 0.14; B2.box(['tentA', 'tentB', 'tentC', 'tentD', 'ivory'][(j * 3 + k) % 5], x0, x0 + 0.03 + 0.02 * ((j * 7 + k) % 3), y + 0.03, y + 0.29 + 0.06 * ((j + k) % 3), s1 - 0.3, s1 - 0.1); } }
+  B2.cyl('black', [21.3, 1.7, 16.0], [21.3, 0.57, 16.0], 0.005, 0.005, 4); B2.cyl('wood', [21.3, 0.57, 16.0], [21.3, 0.37, 16.0], 0.06, 0.22, 14, false); B2.ball('glow', [21.3, 0.42, 16.0], 0.05, 0.05, 0.05, 1);
+  B2.cyl('dirt2', [22.8, F, 11.4], [22.8, F + 0.45, 11.4], 0.2, 0.24, 14, false); for (let k = 0; k < 14; k++) { const a = k * 0.5; B2.ball('bush', [22.8 + 0.22 * Math.cos(a), F + 0.7 + 0.13 * (k % 5), 11.4 + 0.22 * Math.sin(a)], 0.2, 0.3, 0.14, 1); } }
 
 // sunken rock platform, wooden deck over the water with a ladder
-{ [[26.62, 27.12, 12.85, 13.95, 0.03], [27.14, 27.62, 12.8, 14.6, -0.04], [26.62, 27.1, 14.0, 15.4, -0.02], [26.62, 27.6, 15.45, 16.2, 0.05], [27.12, 27.62, 14.65, 15.4, 0.02], [26.62, 27.6, 16.25, 17.05, -0.03]].forEach(([x0, x1, z0, z1, r]) =>
+{ [[26.9, 27.6, 10.35, 12.4, 0.01], [26.9, 27.6, 12.45, 13.8, -0.015], [26.9, 27.6, 13.85, 15.0, 0.01], [26.9, 27.6, 15.05, 16.3, -0.01], [26.9, 27.6, 16.35, 17.6, 0.015], [26.9, 27.6, 17.65, 19.3, -0.01]].forEach(([x0, x1, z0, z1, r]) =>
     bxR('slab', x1 - x0 - 0.04, 0.16, z1 - z0 - 0.04, (x0 + x1) / 2, PITY + 0.02 - 0.08 + hv(x0, z0, 1) * 0.03, (z0 + z1) / 2, r));
-  for (const [x, z, s] of [[26.95, 12.4, 0.5], [27.4, 17.55, 0.45], [26.55, 18.2, 0.4], [28.0, 11.7, 0.42], [27.6, 18.4, 0.35]]) B2.ball('rock', [x, h2At(x, z) + s * 0.25, z], s * 1.2, s * 0.75, s, 1);
+  for (const [x, z, s] of [[26.7, 19.55, 0.4], [28.1, 10.9, 0.42], [27.9, 18.9, 0.35], [29.9, 19.0, 0.4], [28.7, 18.4, 0.3]]) B2.ball('rock', [x, h2At(x, z) + s * 0.25, z], s * 1.2, s * 0.75, s, 1);
   for (let z = DECKR[2]; z < DECKR[3] - 0.01; z += 0.25) B2.box('wood', DECKR[0], DECKR[1], DECKY - 0.06, DECKY, z + 0.01, z + 0.24);
   for (const z of [12.3, 14.65, 17.0]) B2.box('oldwood', DECKR[0] + 0.05, DECKR[1] - 0.05, DECKY - 0.2, DECKY - 0.06, z - 0.06, z + 0.06);
   for (const [x, z] of [[27.75, 12.3], [27.75, 17.0], [29.15, 12.3], [29.15, 14.65], [29.15, 17.0], [28.45, 12.3], [28.45, 17.0]]) B2.cyl('oldwood', [x, h2At(x, z) - 0.2, z], [x, DECKY - 0.06, z], 0.07, 0.07, 7);
@@ -1024,7 +1142,7 @@ const REEDS = [];
   im.castShadow = false; im.receiveShadow = true; NEWG.add(im); REEDS.mesh = im; }
 // smoke from the sauna chimney
 const SMOKE2 = 6, smoke2 = new THREE.InstancedMesh(smoke.geometry, M('smoke'), SMOKE2); reg(smoke2, { cast: false, receive: false }); smoke2.frustumCulled = false; NEWG.add(smoke2);
-function moveSmoke2(t) { for (let i = 0; i < SMOKE2; i++) { const k = (t * 0.08 + i / SMOKE2 + 0.11 * Math.sin(i * 4.3)) % 1, s = (0.08 + k * 0.38) * (1 - sstep(0.7, 1, k)); _m.compose(_p.set(24.08 + k * k * 2.6 + Math.sin(t * 0.9 + i * 2.1) * 0.2 * k, 0.8 + k * 2.6, 15 + k * 0.8), _q.identity(), _sc.set(s, s * 0.9, s)); smoke2.setMatrixAt(i, _m); } smoke2.instanceMatrix.needsUpdate = true; }
+function moveSmoke2(t) { for (let i = 0; i < SMOKE2; i++) { const k = (t * 0.08 + i / SMOKE2 + 0.11 * Math.sin(i * 4.3)) % 1, s = (0.08 + k * 0.38) * (1 - sstep(0.7, 1, k)); _m.compose(_p.set(24.25 + k * k * 2.6 + Math.sin(t * 0.9 + i * 2.1) * 0.2 * k, 0.95 + k * 2.6, 15.6 + k * 0.8), _q.identity(), _sc.set(s, s * 0.9, s)); smoke2.setMatrixAt(i, _m); } smoke2.instanceMatrix.needsUpdate = true; }
 function recolorNew(si) {
   pondMat.uniforms.uCol.value.set(PAL.water[si]); pondMat.uniforms.uDeep.value.set(PAL.pondDeep[si]); pondMat.uniforms.uFlat.value = si === 0 ? 1 : 0;
   const a = new THREE.Color(PAL.g2[si]), b = new THREE.Color(PAL.g3[si]); REEDS.forEach(([x, z], i) => REEDS.mesh.setColorAt(i, _c.copy(a).lerp(b, hv(x, z, 15) * 0.6))); REEDS.mesh.instanceColor.needsUpdate = true; }
@@ -1048,12 +1166,52 @@ for (const t of TRUNKS) t.hidNew = inZone(t[0], t[1]) && (newHide(t[0], t[1]) ||
 
 // walking in the new design: swim in the pond, cross the deck and the footbridge, never through the vault wall or the rill
 function raisedAt(x, z) { if (inR(BRIDGE, x, z)) return bridgeY(x); if (inR(DECKR, x, z)) return DECKY; return null; }
-function surf(x, z) { if (!NEW) return [wadeAt(x, z), 0]; const r = raisedAt(x, z); if (r !== null) return [r, 2]; const g = wadeAt(x, z); return g < WL - 0.3 && pondD(x, z) < 0.3 ? [WL, 1] : [g, 0]; }
-function newBlocked(x, z, rad) { return rdist(x, z, FACE) < rad * 0.6 || rillNear(x, z)[0] < 0.32 + rad * 0.4 || Math.hypot(x - 24.08, z - 15) < 0.15 + rad * 0.5 || Math.hypot(x - INTAKE[0], z - INTAKE[1]) < 0.9 + rad * 0.5; }
+function surf(x, z, b) { if (!NEW) return [wadeAt(x, z), 0]; if (b && b.lv) return [b.lv === 1 ? RLX.y : b.lv === 2 ? VF : VF + clamp(b.st, 0, 1) * (RLX.y - VF), 3]; const r = raisedAt(x, z); if (r !== null) return [r, 2]; const g = wadeAt(x, z); return g < WL - 0.3 && pondD(x, z) < 0.3 ? [WL, 1] : [g, 0]; }
+function newBlocked(x, z, rad) { return (rdist(x, z, FACE) < rad * 0.6 && !(z > VDOOR[0] + 0.08 && z < VDOOR[1] - 0.08 && hAt(x, z) < -3)) || (rdist(x, z, OBR) < rad && !(x < OBR[0] + 0.3 && z > WDOOR[0] + 0.1 && z < WDOOR[1] - 0.1))
+  || rillNear(x, z)[0] < 0.32 + rad * 0.4 || Math.hypot(x - 24.25, z - 15.6) < 0.15 + rad * 0.5 || Math.hypot(x - INTAKE[0], z - INTAKE[1]) < 0.9 + rad * 0.5; }
+// walking into, inside and out of the relax room, the vaults and the spiral stair (new design). b.lv: 0 outside, 1 relax room, 2 vaults, 3 on the stair (b.st 0 bottom .. 1 top)
+function obMove(b, nx, nz, rad) {
+  const lv = b.lv || 0;
+  if (!lv) {
+    if (b.x < 17.7 && nx >= 17.7 && nz > WDOOR[0] + 0.1 && nz < WDOOR[1] - 0.1) return goIn(b, 1, nx, nz);
+    if (b.x >= 26.95 && nx < 26.95 && nz > VDOOR[0] + 0.08 && nz < VDOOR[1] - 0.08 && hAt(b.x, b.z) < -3) return goIn(b, 2, nx, nz);
+    return false; }
+  const rr = rad * 0.6; for (const [x, z] of [[nx, nz], [nx, b.z], [b.x, nz]]) if (obStep(b, x, z, rr)) break; return true; }
+function goIn(b, lv, x, z) { b.lv = lv; b.x = x; b.z = z; if (b === boar) cam.tDist = Math.min(cam.tDist, 4.5); return true; }
+function obStep(b, x, z, rr) {
+  const dS = Math.hypot(x - STR.x, z - STR.z), aS = Math.atan2(z - STR.z, x - STR.x), deg = (aS * 180 / Math.PI + 360) % 360, put = lv => { b.lv = lv; b.x = x; b.z = z; return true; };
+  if (b.lv === 1) {
+    if (x < 17.7 && z > WDOOR[0] + 0.1 && z < WDOOR[1] - 0.1) return put(0);
+    const ok = inR([RLX.x0 + rr, RLX.x1 - rr, RLX.z0 + rr, RLX.z1 - rr], x, z) || inR([17.6, RLX.x0 + 0.5, WDOOR[0] + 0.1, WDOOR[1] - 0.1], x, z);
+    if (!ok || RLXB.some(r => rdist(x, z, r) < rr) || Math.hypot(x - 22.8, z - 11.4) < 0.26 + rr) return false;
+    const land = deg >= 80 && deg <= 140;
+    if (dS < STR.r && land) { b.st = 1 + (deg - 90) / 360; b.sa = aS; return put(3); }
+    if (dS < STR.w + 0.05 + rr && !land) return false;
+    return put(1); }
+  if (b.lv === 2) {
+    if (x > 26.95 && z > VDOOR[0] + 0.08 && z < VDOOR[1] - 0.08) return put(0);
+    const ok = inR([VXW + rr, VXE - 0.08 - rr, VWN[1] + rr, VWC[0] - rr], x, z) || inR([VXW + rr, SAUX - rr, VWC[1] + rr, VWS[0] - rr], x, z) || inR([SAUX + 0.18, VXE - 0.05 - rr, VWC[1] + rr, 16.9 - rr], x, z)
+      || VOPEN.some(([a, c]) => inR([a + rr, c - rr, VWC[0] - 0.4, VWC[1] + 0.4], x, z)) || inR([SAUX - 0.4, SAUX + 0.5, SDOOR[0] + 0.1, SDOOR[1] - 0.1], x, z) || inR([VXE - 0.4, 27.0, VDOOR[0] + 0.08, VDOOR[1] - 0.08], x, z);
+    if (!ok || VLTB.some(r => rdist(x, z, r) < rr) || VLTC.some(c => Math.hypot(x - c[0], z - c[1]) < c[2] + rr)) return false;
+    const bot = deg >= 45 && deg <= 140;
+    if (dS < STR.r && bot) { b.st = (deg - 90) / 360; b.sa = aS; return put(3); }
+    if (dS < STR.r + 0.08 + rr && !bot) return false;
+    return put(2); }
+  if (dS > STR.r) { if (b.st >= 0.97 && deg >= 78 && deg <= 145) return put(1); if (b.st <= 0.06 && deg >= 40 && deg <= 145) return put(2); return false; }
+  if (dS < 0.22) return false;
+  let da = aS - b.sa; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+  b.st = clamp(b.st + da / (2 * Math.PI), -0.15, 1.15); b.sa = aS; return put(3); }
+// where the camera may be while the jabalí is indoors: the room it is in, never through a wall
+function inVol(b, x, y, z) { const m = 0.3;
+  if (b.lv === 1 || (b.lv === 3 && b.st > 0.55)) return inR([RLX.x0 + m, RLX.x1 - m, RLX.z0 + m, RLX.z1 - m], x, z) && y > RLX.y + 0.2 && y < 1.1;
+  if (b.lv === 2 && Math.hypot(x - STR.x, z - STR.z) < STR.r + 0.25) return false;
+  if (b.z < 14.83) return inR([VXW + m, VXE - m, VWN[1] + m, VWC[0] - m], x, z) && y > VF + 0.2 && y < arcH(VZN, z) - 0.15;
+  return inR([VXW + m, VXE - m, VWC[1] + m, VWS[0] - m], x, z) && y > VF + 0.2 && y < arcH(VZS, z) - 0.15; }
 function stepOK(ox, oz, nx, nz) { if (!NEW || (inR([28.9, 29.8, 15.0, 15.9], ox, oz) && inR([28.9, 29.8, 15.0, 15.9], nx, nz))) return true; const a = surf(ox, oz), b = surf(nx, nz); if ((a[1] === 2) !== (b[1] === 2)) { if (a[1] === 1 || b[1] === 1) return false; if (Math.abs(a[0] - b[0]) > 0.4) return false; } return true; }
 function setMode(on) {
   if (car) getOut(true);
-  NEW = on; HA = on ? TH2 : TH; NEWG.visible = on;
+  for (const b of [boar, ...PIGS]) { if (b.lv && !on) { b.x = 16.9; b.z = 15.9; } b.lv = 0; }
+  NEW = on; HA = on ? TH2 : TH; NEWG.visible = on; OLDG.visible = !on; GCUT.value = on ? 1 : 0; SOLIDS[3] = on ? [1e6, 1e6, 1e6, 1e6] : OBENV;
   for (const c of CARS) { if (carHits(c, c.x, c.z, c.yaw) > 2) [c.x, c.z, c.yaw] = c.home; placeCar(c); }
   const pa = groundGeo.attributes.position, na = groundGeo.attributes.normal; pa.array.set(on ? POS2 : POS1); na.array.set(on ? NOR2 : NOR1); pa.needsUpdate = na.needsUpdate = true;
   const touched = new Set(); for (const a of GAFF) { a.im.setMatrixAt(a.i, on ? a.m2 : a.m1); touched.add(a.im); } touched.forEach(im => im.instanceMatrix.needsUpdate = true);
@@ -1131,7 +1289,7 @@ const carSpot = (c, x, z) => (inPoly(x, z) || segDist(ROADP, x, z) < ROADW + 0.6
   && !TRUNKS.some(t => !t.hid && Math.hypot(x - t[0], z - t[1]) < t[2] + 0.3) && wallDist(x, z) > 0.3 && !CARS.some(o => o !== c && carDist(o, x, z) < 0.25) && !(NEW && newBlocked(x, z, 0.4)) && surf(x, z)[1] === 0;
 function carHits(c, x, z, yaw) { let n = 0; for (const [lx, lz] of [[-1, -1], [0, -1], [1, -1], [-1, -0.5], [1, -0.5], [-1, 0], [1, 0], [-1, 0.5], [1, 0.5], [-1, 1], [0, 1], [1, 1]]) { const q = toWorld(c, lx * c.hw, lz < 0 ? lz * c.f : lz * c.r, x, z, yaw); if (!carSpot(c, q[0], q[1])) n++; } return n; }
 function nearCar() { let best = null, bd = 1.7; for (const c of CARS) { const d = carDist(c, boar.x, boar.z); if (d < bd) { bd = d; best = c; } } return best; }
-function toggleCar() { if (car) return getOut(); const c = nearCar(); if (!c || surf(boar.x, boar.z)[1] === 1) return;
+function toggleCar() { if (car) return getOut(); const c = nearCar(); if (!c || (NEW && boar.lv) || surf(boar.x, boar.z)[1] === 1) return;
   car = c; c.speed = 0; c.g.add(boar.root); boar.root.scale.setScalar(0.8); for (const p of PIGS) c.g.add(p.root);
   boar.rollUntil = 0; boar.idle = 3; for (const p of PIGS) { p.rollUntil = 0; p.idle = 4; } camBefore = cam.tDist; cam.tDist = Math.max(cam.tDist, 9.5); cam.yaw = c.yaw; hideHint(); }
 function getOut(force) { const c = car; let spot = null;
@@ -1155,10 +1313,10 @@ function ride(t, dt) { const c = car; boar.rollUntil = 0; boar.idle = clamp(boar
 let carBtn = '';
 function carUI() { const lab = car ? 'Get out' : nearCar() ? 'Drive' : ''; if (lab === carBtn) return; carBtn = lab; const b = $('#bCar'); b.textContent = lab; b.hidden = !lab; $('#bSit').hidden = $('#bRoll').hidden = !!car; }
 for (const c of CARS) { SOLIDS[c.si] = [1e6, 1e6, 1e6, 1e6]; placeCar(c); }     // from here on the vehicles block by their own turned outline (carDist), not by a box
-function sitBoar() { if (car) return; if (boar.speed < 0.1 && surf(boar.x, boar.z)[1] !== 1) { boar.rollUntil = 0; boar.idle = 2.6; for (const p of PIGS) if (p.speed < 0.1) { p.rollUntil = 0; p.idle = 3.6; } } }
-function rollBoar() { if (car) return; if (boar.speed < 0.1 && surf(boar.x, boar.z)[1] === 0) { boar.rollUntil = time + 3.4; boar.idle = Math.max(boar.idle, 0.5); } }
+function sitBoar() { if (car) return; if (boar.speed < 0.1 && surf(boar.x, boar.z, boar)[1] !== 1) { boar.rollUntil = 0; boar.idle = 2.6; for (const p of PIGS) if (p.speed < 0.1) { p.rollUntil = 0; p.idle = 3.6; } } }
+function rollBoar() { if (car) return; if (boar.speed < 0.1 && surf(boar.x, boar.z, boar)[1] === 0) { boar.rollUntil = time + 3.4; boar.idle = Math.max(boar.idle, 0.5); } }
 function poseBoar(b, t, dt) {
-  const [g, kind] = surf(b.x, b.z);
+  const [g, kind] = surf(b.x, b.z, b);
   // standing still: sit down and chill after a moment; the adult rolls on its back now and then (or on R)
   if (b.speed > 0.1 || kind === 1) { b.idle = 0; b.rollUntil = 0; } else b.idle += dt;
   if (!b.piglet && kind === 0 && b.idle > 14 && !b.rollUntil) b.rollUntil = t + 3.4;
@@ -1174,11 +1332,11 @@ function poseBoar(b, t, dt) {
   if (b.straw) { b.straw.visible = b.sit > 0.4; b.straw.rotation.y = Math.sin(t * 2.6) * 0.18; }
   b.sitG.rotation.x = 0.5 * b.sit; pivotG(b.sitG, 0.3, 0.36); b.sitG.position.y -= 0.29 * b.sit;
   b.rollG.rotation.z = b.roll * (Math.PI + Math.sin(t * 4.5) * 0.3); pivotG(b.rollG, 0.46, 0); b.rollG.position.y -= 0.2 * Math.sin(Math.min(1, b.roll) * Math.PI);
-  const f = 0.4 * b.scale, sl = surf(b.x - Math.sin(b.yaw) * f, b.z - Math.cos(b.yaw) * f)[0] - surf(b.x + Math.sin(b.yaw) * f, b.z + Math.cos(b.yaw) * f)[0];
+  const f = 0.4 * b.scale, sl = surf(b.x - Math.sin(b.yaw) * f, b.z - Math.cos(b.yaw) * f, b)[0] - surf(b.x + Math.sin(b.yaw) * f, b.z + Math.cos(b.yaw) * f, b)[0];
   if (kind === 1) { b.root.position.set(b.x, WL - 0.5 * b.scale + Math.sin(t * 2.2 + b.scale * 7) * 0.025, b.z); b.root.rotation.set(-0.12, b.yaw, 0, 'YXZ'); b.head.rotation.x = -0.25; return; }
   b.root.position.set(b.x, g, b.z); b.root.rotation.set(kind === 2 ? 0 : Math.atan2(sl, 2 * f) * (1 - b.roll), b.yaw, 0, 'YXZ'); }
 function walkable(x, z, rad) { if (!inPoly(x, z) || x > TX1 - 6 || z > TZ1 - 6 || x < TX0 + 6 || z < TZ0 + 6) return false; for (const r of SOLIDS) if (rdist(x, z, r) < rad) return false; for (const t of TRUNKS) if (!t.hid && Math.hypot(x - t[0], z - t[1]) < t[2] + rad * 0.5) return false; if (NEW && newBlocked(x, z, rad)) return false; for (const c of CARS) if (carDist(c, x, z) < rad * 0.8) return false; return true; }
-function moveTo(b, nx, nz, rad) { const ok = (x, z) => walkable(x, z, rad) && stepOK(b.x, b.z, x, z); if (ok(nx, nz)) { b.x = nx; b.z = nz; } else if (ok(nx, b.z)) b.x = nx; else if (ok(b.x, nz)) b.z = nz; }
+function moveTo(b, nx, nz, rad) { if (NEW && obMove(b, nx, nz, rad)) return; const ok = (x, z) => walkable(x, z, rad) && stepOK(b.x, b.z, x, z); if (ok(nx, nz)) { b.x = nx; b.z = nz; } else if (ok(nx, b.z)) b.x = nx; else if (ok(b.x, nz)) b.z = nz; }
 const turnTo = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * k; };
 
 // ------------------------------------------------------------------ post process (one pass: filter, contact shade, outlines, paper)
@@ -1297,14 +1455,16 @@ function frame(now) {
     boar.yaw = turnTo(boar.yaw, Math.atan2(-mx, -mz), 1 - Math.exp(-dt * 9)); moveTo(boar, boar.x + mx * sp * dt, boar.z + mz * sp * dt, 0.42); }
   boar.speed = sp; poseBoar(boar, time, dt);
   if (car) ride(time, dt); else for (const p of PIGS) { if (boar.rollUntil && !p.rollUntil && p.speed < 0.1 && p.idle > 0.6) p.rollUntil = boar.rollUntil + 0.25 * p.pi; const tx = boar.x + Math.sin(boar.yaw) * p.off[1] + Math.cos(boar.yaw) * p.off[0], tz = boar.z + Math.cos(boar.yaw) * p.off[1] - Math.sin(boar.yaw) * p.off[0], dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
+    if (NEW && (p.lv || 0) !== (boar.lv || 0) && d > 1.2) { p.lv = boar.lv; p.st = boar.st; p.sa = boar.sa; p.x = boar.x; p.z = boar.z; }     // the piglets follow indoors
     if (d > 0.25) { const v = Math.min(6.5, d * 2.6); p.speed = v; p.yaw = turnTo(p.yaw, Math.atan2(-dx, -dz), 1 - Math.exp(-dt * 10)); moveTo(p, p.x + dx / d * v * dt, p.z + dz / d * v * dt, 0.18); } else p.speed = 0; poseBoar(p, time, dt); }
   carUI();
   // camera
   cam.dist += (cam.tDist - cam.dist) * (1 - Math.exp(-dt * 6)); { const zl = cam.tDist < 14 ? 'Zoom out' : 'Zoom in'; if (bZoom.textContent !== zl) bZoom.textContent = zl; }
-  const ty = Math.max(surf(boar.x, boar.z)[0], hAt(boar.x, boar.z)) + 0.55 + cam.dist * 0.035, cp = Math.cos(cam.pitch), dir = _p.set(Math.sin(cam.yaw) * cp, Math.sin(cam.pitch), Math.cos(cam.yaw) * cp);
-  let k = 1; for (; k > 0.12; k -= 0.06) if (!insideEnv(boar.x + dir.x * cam.dist * k, boar.z + dir.z * cam.dist * k)) break;
+  const IN = NEW && boar.lv && !car, ty = (IN ? surf(boar.x, boar.z, boar)[0] : Math.max(surf(boar.x, boar.z)[0], hAt(boar.x, boar.z))) + 0.55 + cam.dist * 0.035, cp = Math.cos(cam.pitch), dir = _p.set(Math.sin(cam.yaw) * cp, Math.sin(cam.pitch), Math.cos(cam.yaw) * cp);
+  let k = 1; if (IN) { for (; k > 0.08; k -= 0.04) if (inVol(boar, boar.x + dir.x * cam.dist * k, ty + dir.y * cam.dist * k, boar.z + dir.z * cam.dist * k)) break; }
+  else for (; k > 0.12; k -= 0.06) if (!insideEnv(boar.x + dir.x * cam.dist * k, boar.z + dir.z * cam.dist * k)) break;
   camera.position.set(boar.x + dir.x * cam.dist * k, ty + dir.y * cam.dist * k, boar.z + dir.z * cam.dist * k);
-  const cg = (camera.position.x > TX0 && camera.position.x < TX1 && camera.position.z > TZ0 && camera.position.z < TZ1 ? hAt(camera.position.x, camera.position.z) : farH(camera.position.x, camera.position.z) + 1.5) + 0.85; if (camera.position.y < cg) camera.position.y = cg;
+  const cg = (camera.position.x > TX0 && camera.position.x < TX1 && camera.position.z > TZ0 && camera.position.z < TZ1 ? hAt(camera.position.x, camera.position.z) : farH(camera.position.x, camera.position.z) + 1.5) + 0.85; if (!IN && camera.position.y < cg) camera.position.y = cg;
   camera.lookAt(boar.x, ty + 0.25, boar.z);
   sky.position.copy(camera.position);
   const S = STY[SI], sx = Math.round(boar.x / 2) * 2, sz = Math.round(boar.z / 2) * 2; sun.target.position.set(sx, hAt(sx, sz), sz); sun.position.set(sx + S.sun[0] * 150, hAt(sx, sz) + S.sun[1] * 150, sz + S.sun[2] * 150);
