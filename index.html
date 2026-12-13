@@ -46,11 +46,10 @@
   #load { position: fixed; inset: 0; display: grid; place-items: center; font: 500 16px "Bricolage Grotesque", sans-serif; background: #e9e2d2; z-index: 5; }
   #stick { position: fixed; left: 16px; bottom: 16px; width: 116px; height: 116px; border-radius: 50%; border: 2px solid rgba(42, 36, 51, .35); background: rgba(255, 251, 242, .4); display: none; touch-action: none; }
   #stick i, #look i { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px; border-radius: 50%; background: rgba(42, 36, 51, .6); pointer-events: none; }
-  #look { position: fixed; left: 16px; bottom: 16px; width: 116px; height: 116px; border-radius: 50%; border: 2px solid rgba(42, 36, 51, .35); background: rgba(255, 251, 242, .4); display: none; touch-action: none; }
+  #look { position: fixed; right: 16px; bottom: 16px; width: 116px; height: 116px; border-radius: 50%; border: 2px solid rgba(42, 36, 51, .35); background: rgba(255, 251, 242, .4); display: none; touch-action: none; }
   #look b { position: absolute; left: 0; right: 0; top: 5px; text-align: center; font: 500 11px/1 "IBM Plex Sans", sans-serif; color: rgba(42, 36, 51, .7); pointer-events: none; }
-  body.fp #look { display: block; }
   @media (pointer: coarse), (max-width: 700px) {
-    #stick, #bRun, #look { display: block; } #acts { bottom: 196px; } #tools { bottom: 148px; } #look { left: auto; right: 16px; }
+    #stick, #bRun, #look { display: block; } #acts { bottom: 196px; } #tools { bottom: 148px; }
     #proj { top: 54px; } #projList { top: 104px; }
     #hint { bottom: auto; top: 104px; font-size: 12px; } #hint .k { display: none; } #hint .t { display: inline; }
     button { padding: 12px 15px; font-size: 14px; }
@@ -77,7 +76,7 @@
   <div class="bar"><input id="tlBar" type="range" min="0" max="1000" value="0" aria-label="Build progress"><button id="tlPlay" aria-pressed="false">Construct &#9654;</button><button id="tlX" aria-label="Close timelapse">&#10005;</button></div></div>
 <div id="tools" class="bar"><button id="bRun" aria-pressed="false">Run</button><button id="bZoom">Zoom out</button></div>
 <div id="acts" class="bar" role="group" aria-label="Jabalí"><button id="bCar" hidden>Drive</button><button id="bSit">Sit</button><button id="bRoll">Roll</button></div>
-<div id="hint"><span class="k">W A S D to walk · Shift to run · drag to look · ← → turn inside · wheel to zoom · C to sit · R to roll · E to drive · N for new / today</span><span class="t">Left stick to walk · right stick to turn · pinch to zoom</span></div>
+<div id="hint"><span class="k">W A S D to walk · Shift to run · arrow keys or drag to look · wheel to zoom · C to sit · R to roll · E to drive · N for new / today</span><span class="t">Left stick to walk · right stick to turn · pinch to zoom</span></div>
 <div id="stick" aria-hidden="true"><i></i></div>
 <div id="look" aria-hidden="true"><b>turn · look</b><i></i></div>
 <div id="err"></div>
@@ -1465,7 +1464,7 @@ document.querySelectorAll('#plan button[data-m]').forEach(b => b.onclick = () =>
 const mkStick = (st, out) => { const knob = st.querySelector('i'); let id = null; const set = e => { const r = st.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / (r.width / 2), y = (e.clientY - r.top - r.height / 2) / (r.height / 2); const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } out[0] = x; out[1] = y; knob.style.transform = `translate(${x * 33}px,${y * 33}px)`; };
   st.addEventListener('pointerdown', e => { id = e.pointerId; st.setPointerCapture(id); set(e); }); st.addEventListener('pointermove', e => { if (e.pointerId === id) set(e); });
   const end = () => { id = null; out[0] = out[1] = 0; knob.style.transform = ''; }; st.addEventListener('pointerup', end); st.addEventListener('pointercancel', end); };
-mkStick($('#stick'), stickV); mkStick($('#look'), lookV);     // left: walk; right: turn round and look up / down
+mkStick($('#stick'), stickV); mkStick($('#look'), lookV);     // touch screens: left walks, right turns round and looks up / down
 
 
 // ------------------------------------------------------------------ projects: the build as a timelapse (test). t 0 = today, 1 = the new design finished
@@ -1605,9 +1604,10 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now; time += dt;
   // move
-  { const lx = Math.abs(lookV[0]) > 0.12 ? lookV[0] : 0, ly = Math.abs(lookV[1]) > 0.12 ? lookV[1] : 0, kt = fpOn ? (keys.has('arrowright') ? 1 : 0) - (keys.has('arrowleft') ? 1 : 0) : 0;
-    if (lx || kt) { cam.yaw -= (lx * Math.abs(lx) * 2.8 + kt * 2.2) * dt; hideHint(); } if (ly) cam.pitch = clamp(cam.pitch + ly * Math.abs(ly) * 1.4 * dt, 0.02, 1.4); }
-  let ix = (keys.has('d') || (!fpOn && keys.has('arrowright')) ? 1 : 0) - (keys.has('a') || (!fpOn && keys.has('arrowleft')) ? 1 : 0) + stickV[0], iy = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - stickV[1];
+  if (!car) { const lx = Math.abs(lookV[0]) > 0.12 ? lookV[0] * Math.abs(lookV[0]) * 1.3 : 0, ly = Math.abs(lookV[1]) > 0.12 ? lookV[1] * Math.abs(lookV[1]) * 1.3 : 0;     // arrow keys (desktop) or the right stick (touch) move the view: turn, look up / down
+    const kt = (keys.has('arrowright') ? 1 : 0) - (keys.has('arrowleft') ? 1 : 0) + lx, kp = (keys.has('arrowdown') ? 1 : 0) - (keys.has('arrowup') ? 1 : 0) + ly;
+    if (kt) { cam.yaw -= kt * 2.2 * dt; hideHint(); } if (kp) cam.pitch = clamp(cam.pitch + kp * 1.1 * dt, 0.02, 1.4); }
+  let ix = (keys.has('d') || (car && keys.has('arrowright')) ? 1 : 0) - (keys.has('a') || (car && keys.has('arrowleft')) ? 1 : 0) + stickV[0], iy = (keys.has('w') || (car && keys.has('arrowup')) ? 1 : 0) - (keys.has('s') || (car && keys.has('arrowdown')) ? 1 : 0) - stickV[1];
   const il = Math.hypot(ix, iy); let sp = 0;
   if (car) { if (il > 0.08) hideHint(); driveCar(dt, ix, iy); } else if (il > 0.08) { ix /= Math.max(1, il); iy /= Math.max(1, il); const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), mx = fx * iy + Math.cos(cam.yaw) * ix, mz = fz * iy - Math.sin(cam.yaw) * ix; sp = (keys.has('shift') || runOn ? 5.6 : 2.4) * Math.min(1, il); hideHint();
     boar.yaw = turnTo(boar.yaw, Math.atan2(-mx, -mz), 1 - Math.exp(-dt * 9)); moveTo(boar, boar.x + mx * sp * dt, boar.z + mz * sp * dt, 0.42); }
@@ -1623,7 +1623,7 @@ function frame(now) {
   { const fw = IN ? FOV0 + 18 : FOV0, nr = IN ? 0.05 : 0.25; if (Math.abs(camera.fov - fw) > 0.05 || camera.near !== nr) { camera.fov += (fw - camera.fov) * (1 - Math.exp(-dt * 5)); camera.near = nr; camera.updateProjectionMatrix();
     postMat.uniforms.near.value = nr; postMat.uniforms.tanH.value = Math.tan(camera.fov * Math.PI / 360); } }
   boar.root.visible = !IN;
-  if (IN !== fpOn) { fpOn = IN; document.body.classList.toggle('fp', IN); const g = GLASSM = M('glass'); g.transparent = IN; g.opacity = IN ? 0.16 : 1; g.depthWrite = !IN; g.needsUpdate = true; }     // windows are see-through from inside
+  if (IN !== fpOn) { fpOn = IN; const g = GLASSM = M('glass'); g.transparent = IN; g.opacity = IN ? 0.16 : 1; g.depthWrite = !IN; g.needsUpdate = true; }     // windows are see-through from inside
   if (IN) { const ey = surf(boar.x, boar.z, boar)[0] + 0.95 * boar.scale, lp = clamp(cam.pitch * 0.8 - 0.12, -0.5, 0.75);
     camera.position.set(boar.x, ey, boar.z); camera.lookAt(boar.x - Math.sin(cam.yaw) * Math.cos(lp), ey - Math.sin(lp), boar.z - Math.cos(cam.yaw) * Math.cos(lp)); }
   else { const cp = Math.cos(cam.pitch), dir = _p.set(Math.sin(cam.yaw) * cp, Math.sin(cam.pitch), Math.cos(cam.yaw) * cp);
