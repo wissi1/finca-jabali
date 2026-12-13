@@ -895,13 +895,13 @@ const bxR = (key, w, h, d, x, y, z, phi, oz = 0) => B2.geo(key, new THREE.BoxGeo
 // a spiral stair up into the outbuilding, which becomes the relax room; the end face toward the pond has two glazed arches, the north one with the door. Heights here are absolute (the script's + 1.2 below)
 const VF = -3.8, VSP = -2.8, VCR = -1.75, VRV = (1.6 * 1.6 + (VCR - VSP) ** 2) / (2 * (VCR - VSP)), VCY = VCR - VRV, VA0 = Math.asin((VSP - VCY) / VRV);
 const VZN = 12.93, VZS = 16.73, VWN = [10.73, 11.33], VWC = [14.53, 15.13], VWS = [18.33, 18.93], VXW = 18.05, VXE = 26.4, VXF = 26.9;
-const VOPEN = [[20.0, 21.2], [22.3, 23.5]], SAUX = 23.8, STR = { x: 18.9, z: 12.93, r: 0.8, w: 0.875 }, RLX = { x0: 17.8, x1: 23.15, z0: 10.8, z1: 18.85, y: -1.18 };
+const VOPEN = [[20.0, 21.2], [22.3, 23.5]], SAUX = 22.0, STOVE = [25.8, 15.6], STR = { x: 18.9, z: 12.93, r: 0.8, w: 0.875 }, RLX = { x0: 17.8, x1: 23.15, z0: 10.8, z1: 18.85, y: -1.18 };
 const OBR = [17.65, 23.32, 10.66, 19.0], WDOOR = [15.42, 16.69], VDOOR = [VZN - 0.45, VZN + 0.45], SDOOR = [15.25, 15.95], OBENV = SOLIDS[3].slice();
 const arcH = (zc, z) => VCY + Math.sqrt(Math.max(0, VRV * VRV - (z - zc) * (z - zc)));
 const VSEG = 18, vAng = i => VA0 + (Math.PI - 2 * VA0) * i / VSEG, VLIN = VCY + VRV * Math.sin(vAng(2));      // the passages through the middle wall are as high as the second ring of the vaults
 const RLXB = [[21.9, 22.95, 15.6, 17.6], [20.0, 20.7, 14.05, 14.75], [20.0, 20.7, 17.05, 17.75], [20.9, 21.6, 15.4, 16.6], [19.0, 21.2, 18.5, 18.85]];
 const VLTB = [[18.6, 20.6, 16.0, 16.7], [18.6, 20.6, 17.2, 17.9], [24.0, 26.0, 11.33, 11.78], [21.18, 21.23, 11.33, 12.28], [22.65, 23.15, 12.72, 13.12]];
-const VLTC = [[24.3, 15.6, 0.12], [22.9, 12.05, 0.64], [21.1, 17.0, 0.24], [25.9, 14.1, 0.24], [18.4, 15.45, 0.27], [22.8, 11.4, 0.26]];
+const VLTC = [[STOVE[0], STOVE[1], 0.34], [22.9, 12.05, 0.64], [21.1, 17.0, 0.24], [25.9, 14.1, 0.24], [18.4, 15.45, 0.27], [22.8, 11.4, 0.26]];
 function vCeil(key, zc, x0, x1, r, skip) {               // inner face of a barrel vault, ring by ring; skip(xa, xb, ring) leaves a cell out
   const nx = skip ? Math.max(1, Math.round((x1 - x0) / 0.0625)) : 1;
   for (let i = 0; i < VSEG; i++) { const a = vAng(i), b = vAng(i + 1), am = (a + b) / 2, za = zc + r * Math.cos(a), ya = VCY + r * Math.sin(a), zb = zc + r * Math.cos(b), yb = VCY + r * Math.sin(b);
@@ -937,6 +937,8 @@ const BAS_IN = new THREE.Matrix4().makeBasis(V3(0, 0, 1), V3(0, 1, 0), V3(-1, 0,
   B2.poly('glass', [[gx, VF, VDOOR[1]], [gx, VF, VZN + 1.6], ...arc(VZN, VA0, zb, 10)], { n: [1, 0, 0] });
   B2.poly('glass', [[gx, -1.92, VDOOR[1]], ...arc(VZN, zb, za, 6), [gx, -1.92, VDOOR[0]]], { n: [1, 0, 0] });
   B2.poly('glow', [[gx, VF, VZS - 1.6], [gx, VF, VZS + 1.6], ...arc(VZS, VA0, Math.PI - VA0, 18)], { n: [1, 0, 0] });
+  // the same panes seen from inside (the warm glow is only on the outside)
+  for (const pts of [[[gx, VF, VZN - 1.6], [gx, VF, VDOOR[0]], ...arc(VZN, za, Math.PI - VA0, 10)], [[gx, VF, VDOOR[1]], [gx, VF, VZN + 1.6], ...arc(VZN, VA0, zb, 10)], [[gx, -1.92, VDOOR[1]], ...arc(VZN, zb, za, 6), [gx, -1.92, VDOOR[0]]], [[gx - 0.005, VF, VZS - 1.6], [gx - 0.005, VF, VZS + 1.6], ...arc(VZS, VA0, Math.PI - VA0, 18).map(q => [gx - 0.005, q[1], q[2]])]]) B2.poly('glass', pts, { n: [-1, 0, 0] });
   for (const z of VDOOR) B2.box('oldwood', gx - 0.03, gx + 0.04, VF, arcH(VZN, z) - 0.02, z - 0.04, z + 0.04);
   B2.box('oldwood', gx - 0.03, gx + 0.04, -1.96, -1.9, VDOOR[0], VDOOR[1]);
   for (const zc of [VZN, VZS]) { B2.box('oldwood', gx - 0.03, gx + 0.04, VF, VF + 0.06, zc - 1.6, zc + 1.6); if (zc === VZS) for (const u of [-0.6, 0.6]) B2.box('oldwood', gx - 0.03, gx + 0.04, VF, arcH(zc, zc + u) - 0.02, zc + u - 0.04, zc + u + 0.04); }
@@ -971,14 +973,18 @@ const BAS_IN = new THREE.Matrix4().makeBasis(V3(0, 0, 1), V3(0, 1, 0), V3(-1, 0,
   B2.box('glass', SAUX + 0.02, SAUX + 0.035, VF + 0.9, VF + 1.9, 16.1, 17.4);
   bxR('glass', 0.66, 1.78, 0.015, SAUX - 0.34, VF + 0.92, SDOOR[1] - 0.02, 0); for (const y of [VF + 0.05, VF + 1.8]) B2.box('oldwood', SAUX - 0.68, SAUX, y - 0.03, y + 0.03, SDOOR[1] - 0.045, SDOOR[1]);
   B2.cyl('oldwood', [SAUX - 0.6, VF + 0.95, SDOOR[1] - 0.06], [SAUX - 0.6, VF + 1.25, SDOOR[1] - 0.06], 0.02, 0.02, 6);
-  vCeil('wood', VZS, SAUX + 0.08, VXE - 0.02, VRV - 0.03); B2.box('wood', SAUX + 0.08, VXE - 0.02, VF, VSP, VWC[1], VWC[1] + 0.03); B2.box('wood', SAUX + 0.08, VXE - 0.02, VF, VSP, VWS[0] - 0.03, VWS[0]);
+  const G2 = VOPEN[1]; vCeil('wood', VZS, SAUX + 0.08, G2[0], VRV - 0.03); vCeil('wood', VZS, G2[0], G2[1], VRV - 0.03, (xa, xb, i) => i >= VSEG - 2); vCeil('wood', VZS, G2[1], VXE - 0.02, VRV - 0.03);
+  for (const [a, c] of [[SAUX + 0.08, G2[0]], [G2[1], VXE - 0.02]]) B2.box('wood', a, c, VF, VSP, VWC[1], VWC[1] + 0.03); B2.box('wood', SAUX + 0.08, VXE - 0.02, VF, VSP, VWS[0] - 0.03, VWS[0]);
+  // the passage from the cool room is glazed: you look into the sauna from the cold tub
+  B2.poly('glass', [[G2[0], VF, VWC[1] + 0.02], [G2[1], VF, VWC[1] + 0.02], [G2[1], VLIN, VWC[1] + 0.02], [G2[0], VLIN, VWC[1] + 0.02]], { n: [0, 0, 1] }); B2.poly('glass', [[G2[0], VF, VWC[1] + 0.02], [G2[0], VLIN, VWC[1] + 0.02], [G2[1], VLIN, VWC[1] + 0.02], [G2[1], VF, VWC[1] + 0.02]], { n: [0, 0, -1] });
+  for (const x of [G2[0] + 0.03, (G2[0] + G2[1]) / 2, G2[1] - 0.03]) B2.box('oldwood', x - 0.03, x + 0.03, VF, VLIN, VWC[1] - 0.01, VWC[1] + 0.05); for (const y of [VF + 0.03, VLIN - 0.03]) B2.box('oldwood', G2[0], G2[1], y - 0.03, y + 0.03, VWC[1] - 0.01, VWC[1] + 0.05);
   for (let x = SAUX + 0.1; x < VXE - 0.1; x += 0.12) B2.box('wood', x, x + 0.09, VF, VF + 0.03, VWC[1] + 0.05, 16.9);
   for (const [z0, z1, t] of [[17.5, VWS[0] - 0.03, 1.05], [16.9, 17.5, 0.55]]) { for (let z = z0; z < z1 - 0.02; z += 0.1) B2.box('wood', SAUX + 0.1, VXE - 0.05, VF + t - 0.035, VF + t, z, Math.min(z + 0.085, z1)); B2.box('oldwood', SAUX + 0.1, VXE - 0.05, VF, VF + t - 0.035, z0, z0 + 0.025); }
-  B2.box('black', 24.0, 24.5, VF, VF + 0.75, 15.35, 15.85); B2.box('glow', 24.18, 24.32, VF + 0.15, VF + 0.35, 15.85, 15.87);
-  for (let k = 0; k < 14; k++) B2.ball('rock', [24.25 + (hv(k, 1, 51) - 0.5) * 0.36, VF + 0.8 + hv(k, 2, 52) * 0.14, 15.6 + (hv(k, 3, 53) - 0.5) * 0.36], 0.07, 0.06, 0.07, 0);
-  B2.cyl('metal', [24.25, VF + 0.75, 15.6], [24.25, 0.7, 15.6], 0.08, 0.08, 10, false); B2.cyl('dark', [24.25, 0.7, 15.6], [24.25, 0.86, 15.6], 0.16, 0.05, 10, false);
-  B2.box('wood', 23.92, 24.58, VF, VF + 0.9, 15.9, 15.92);
-  B2.cyl('oldwood', [25.0, VF + 0.55, 16.95], [25.0, VF + 0.78, 16.95], 0.13, 0.15, 12, false); B2.cyl('oldwood', [25.0, VF + 0.7, 16.95], [25.25, VF + 1.0, 16.75], 0.012, 0.012, 5);
+  { const [SX, SZ] = STOVE; B2.box('black', SX - 0.25, SX + 0.25, VF, VF + 0.75, SZ - 0.25, SZ + 0.25); B2.box('glow', SX - 0.27, SX - 0.25, VF + 0.15, VF + 0.35, SZ - 0.07, SZ + 0.07);     // stove at the east end, its fire door facing the room
+    for (let k = 0; k < 14; k++) B2.ball('rock', [SX + (hv(k, 1, 51) - 0.5) * 0.36, VF + 0.8 + hv(k, 2, 52) * 0.14, SZ + (hv(k, 3, 53) - 0.5) * 0.36], 0.07, 0.06, 0.07, 0);
+    B2.cyl('metal', [SX, VF + 0.75, SZ], [SX, 0.7, SZ], 0.08, 0.08, 10, false); B2.cyl('dark', [SX, 0.7, SZ], [SX, 0.86, SZ], 0.16, 0.05, 10, false);
+    for (const [x0, x1, z0, z1] of [[SX - 0.42, SX - 0.4, SZ - 0.42, SZ + 0.42], [SX - 0.42, SX + 0.42, SZ + 0.4, SZ + 0.42]]) B2.box('wood', x0, x1, VF, VF + 0.9, z0, z1); }
+  B2.cyl('oldwood', [22.7, VF + 0.55, 16.95], [22.7, VF + 0.78, 16.95], 0.13, 0.15, 12, false); B2.cyl('oldwood', [22.7, VF + 0.7, 16.95], [22.95, VF + 1.0, 16.75], 0.012, 0.012, 5);
   B2.box('glow', SAUX + 0.15, VXE - 0.1, VF + 0.95, VF + 0.98, 17.53, 17.56); }
 // spiral stair from the cool room up into the relax room: pole, 15 treads, balusters and a handrail; the stairwell through the fill
 { const { x: SX, z: SZ, r: SR } = STR, F = RLX.y, RISE = (F - VF) / 16, TH0 = Math.PI / 2;
@@ -1142,7 +1148,7 @@ const REEDS = [];
   im.castShadow = false; im.receiveShadow = true; NEWG.add(im); REEDS.mesh = im; }
 // smoke from the sauna chimney
 const SMOKE2 = 6, smoke2 = new THREE.InstancedMesh(smoke.geometry, M('smoke'), SMOKE2); reg(smoke2, { cast: false, receive: false }); smoke2.frustumCulled = false; NEWG.add(smoke2);
-function moveSmoke2(t) { for (let i = 0; i < SMOKE2; i++) { const k = (t * 0.08 + i / SMOKE2 + 0.11 * Math.sin(i * 4.3)) % 1, s = (0.08 + k * 0.38) * (1 - sstep(0.7, 1, k)); _m.compose(_p.set(24.25 + k * k * 2.6 + Math.sin(t * 0.9 + i * 2.1) * 0.2 * k, 0.95 + k * 2.6, 15.6 + k * 0.8), _q.identity(), _sc.set(s, s * 0.9, s)); smoke2.setMatrixAt(i, _m); } smoke2.instanceMatrix.needsUpdate = true; }
+function moveSmoke2(t) { for (let i = 0; i < SMOKE2; i++) { const k = (t * 0.08 + i / SMOKE2 + 0.11 * Math.sin(i * 4.3)) % 1, s = (0.08 + k * 0.38) * (1 - sstep(0.7, 1, k)); _m.compose(_p.set(STOVE[0] + k * k * 2.6 + Math.sin(t * 0.9 + i * 2.1) * 0.2 * k, 0.95 + k * 2.6, STOVE[1] + k * 0.8), _q.identity(), _sc.set(s, s * 0.9, s)); smoke2.setMatrixAt(i, _m); } smoke2.instanceMatrix.needsUpdate = true; }
 function recolorNew(si) {
   pondMat.uniforms.uCol.value.set(PAL.water[si]); pondMat.uniforms.uDeep.value.set(PAL.pondDeep[si]); pondMat.uniforms.uFlat.value = si === 0 ? 1 : 0;
   const a = new THREE.Color(PAL.g2[si]), b = new THREE.Color(PAL.g3[si]); REEDS.forEach(([x, z], i) => REEDS.mesh.setColorAt(i, _c.copy(a).lerp(b, hv(x, z, 15) * 0.6))); REEDS.mesh.instanceColor.needsUpdate = true; }
@@ -1168,7 +1174,7 @@ for (const t of TRUNKS) t.hidNew = inZone(t[0], t[1]) && (newHide(t[0], t[1]) ||
 function raisedAt(x, z) { if (inR(BRIDGE, x, z)) return bridgeY(x); if (inR(DECKR, x, z)) return DECKY; return null; }
 function surf(x, z, b) { if (!NEW) return [wadeAt(x, z), 0]; if (b && b.lv) return [b.lv === 1 ? RLX.y : b.lv === 2 ? VF : VF + clamp(b.st, 0, 1) * (RLX.y - VF), 3]; const r = raisedAt(x, z); if (r !== null) return [r, 2]; const g = wadeAt(x, z); return g < WL - 0.3 && pondD(x, z) < 0.3 ? [WL, 1] : [g, 0]; }
 function newBlocked(x, z, rad) { return (rdist(x, z, FACE) < rad * 0.6 && !(z > VDOOR[0] + 0.08 && z < VDOOR[1] - 0.08 && hAt(x, z) < -3)) || (rdist(x, z, OBR) < rad && !(x < OBR[0] + 0.3 && z > WDOOR[0] + 0.1 && z < WDOOR[1] - 0.1))
-  || rillNear(x, z)[0] < 0.32 + rad * 0.4 || Math.hypot(x - 24.25, z - 15.6) < 0.15 + rad * 0.5 || Math.hypot(x - INTAKE[0], z - INTAKE[1]) < 0.9 + rad * 0.5; }
+  || rillNear(x, z)[0] < 0.32 + rad * 0.4 || Math.hypot(x - STOVE[0], z - STOVE[1]) < 0.15 + rad * 0.5 || Math.hypot(x - INTAKE[0], z - INTAKE[1]) < 0.9 + rad * 0.5; }
 // walking into, inside and out of the relax room, the vaults and the spiral stair (new design). b.lv: 0 outside, 1 relax room, 2 vaults, 3 on the stair (b.st 0 bottom .. 1 top)
 function obMove(b, nx, nz, rad) {
   const lv = b.lv || 0;
@@ -1177,7 +1183,7 @@ function obMove(b, nx, nz, rad) {
     if (b.x >= 26.95 && nx < 26.95 && nz > VDOOR[0] + 0.08 && nz < VDOOR[1] - 0.08 && hAt(b.x, b.z) < -3) return goIn(b, 2, nx, nz);
     return false; }
   const rr = rad * 0.6; for (const [x, z] of [[nx, nz], [nx, b.z], [b.x, nz]]) if (obStep(b, x, z, rr)) break; return true; }
-function goIn(b, lv, x, z) { b.lv = lv; b.x = x; b.z = z; if (b === boar) cam.tDist = Math.min(cam.tDist, 4.5); return true; }
+function goIn(b, lv, x, z) { b.lv = lv; b.x = x; b.z = z; return true; }
 function obStep(b, x, z, rr) {
   const dS = Math.hypot(x - STR.x, z - STR.z), aS = Math.atan2(z - STR.z, x - STR.x), deg = (aS * 180 / Math.PI + 360) % 360, put = lv => { b.lv = lv; b.x = x; b.z = z; return true; };
   if (b.lv === 1) {
@@ -1191,7 +1197,7 @@ function obStep(b, x, z, rr) {
   if (b.lv === 2) {
     if (x > 26.95 && z > VDOOR[0] + 0.08 && z < VDOOR[1] - 0.08) return put(0);
     const ok = inR([VXW + rr, VXE - 0.08 - rr, VWN[1] + rr, VWC[0] - rr], x, z) || inR([VXW + rr, SAUX - rr, VWC[1] + rr, VWS[0] - rr], x, z) || inR([SAUX + 0.18, VXE - 0.05 - rr, VWC[1] + rr, 16.9 - rr], x, z)
-      || VOPEN.some(([a, c]) => inR([a + rr, c - rr, VWC[0] - 0.4, VWC[1] + 0.4], x, z)) || inR([SAUX - 0.4, SAUX + 0.5, SDOOR[0] + 0.1, SDOOR[1] - 0.1], x, z) || inR([VXE - 0.4, 27.0, VDOOR[0] + 0.08, VDOOR[1] - 0.08], x, z);
+      || inR([VOPEN[0][0] + rr, VOPEN[0][1] - rr, VWC[0] - 0.4, VWC[1] + 0.4], x, z) || inR([SAUX - 0.4, SAUX + 0.5, SDOOR[0] + 0.1, SDOOR[1] - 0.1], x, z) || inR([VXE - 0.4, 27.0, VDOOR[0] + 0.08, VDOOR[1] - 0.08], x, z);
     if (!ok || VLTB.some(r => rdist(x, z, r) < rr) || VLTC.some(c => Math.hypot(x - c[0], z - c[1]) < c[2] + rr)) return false;
     const bot = deg >= 45 && deg <= 140;
     if (dS < STR.r && bot) { b.st = (deg - 90) / 360; b.sa = aS; return put(3); }
@@ -1201,12 +1207,6 @@ function obStep(b, x, z, rr) {
   if (dS < 0.22) return false;
   let da = aS - b.sa; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
   b.st = clamp(b.st + da / (2 * Math.PI), -0.15, 1.15); b.sa = aS; return put(3); }
-// where the camera may be while the jabalí is indoors: the room it is in, never through a wall
-function inVol(b, x, y, z) { const m = 0.3;
-  if (b.lv === 1 || (b.lv === 3 && b.st > 0.55)) return inR([RLX.x0 + m, RLX.x1 - m, RLX.z0 + m, RLX.z1 - m], x, z) && y > RLX.y + 0.2 && y < 1.1;
-  if (b.lv === 2 && Math.hypot(x - STR.x, z - STR.z) < STR.r + 0.25) return false;
-  if (b.z < 14.83) return inR([VXW + m, VXE - m, VWN[1] + m, VWC[0] - m], x, z) && y > VF + 0.2 && y < arcH(VZN, z) - 0.15;
-  return inR([VXW + m, VXE - m, VWC[1] + m, VWS[0] - m], x, z) && y > VF + 0.2 && y < arcH(VZS, z) - 0.15; }
 function stepOK(ox, oz, nx, nz) { if (!NEW || (inR([28.9, 29.8, 15.0, 15.9], ox, oz) && inR([28.9, 29.8, 15.0, 15.9], nx, nz))) return true; const a = surf(ox, oz), b = surf(nx, nz); if ((a[1] === 2) !== (b[1] === 2)) { if (a[1] === 1 || b[1] === 1) return false; if (Math.abs(a[0] - b[0]) > 0.4) return false; } return true; }
 function setMode(on) {
   if (car) getOut(true);
@@ -1417,6 +1417,7 @@ function applyStyle(si) {
 
 // ------------------------------------------------------------------ camera and input
 const cam = { yaw: 0.62, pitch: 0.25, dist: 15, tDist: 15 };
+let FOV0 = 46;
 const keys = new Set(); let stickV = [0, 0];
 addEventListener('keydown', e => { if (e.target.tagName === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return; keys.add(e.key.toLowerCase()); if ('123'.includes(e.key)) applyStyle(+e.key - 1); if (e.key === 'n' || e.key === 'N') setMode(!NEW); if ((e.key === 'r' || e.key === 'R') && !e.repeat) rollBoar(); if ((e.key === 'c' || e.key === 'C') && !e.repeat) sitBoar(); if ((e.key === 'e' || e.key === 'E') && !e.repeat) toggleCar(); if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault(); });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());
@@ -1440,7 +1441,7 @@ document.querySelectorAll('#plan button').forEach(b => b.onclick = () => setMode
 
 // ------------------------------------------------------------------ frame
 let scale = 1, fpsT = 0, fpsN = 0, lastT = performance.now(), time = 0;
-function resize() { const w = innerWidth, h = innerHeight, k = Math.min(devicePixelRatio || 1, Math.sqrt(1.25e6 / (w * h))) * scale; camera.fov = w < h ? 64 : 46; RW = Math.max(2, Math.round(w * k)); RH = Math.max(2, Math.round(h * k));
+function resize() { const w = innerWidth, h = innerHeight, k = Math.min(devicePixelRatio || 1, Math.sqrt(1.25e6 / (w * h))) * scale; FOV0 = camera.fov = w < h ? 64 : 46; RW = Math.max(2, Math.round(w * k)); RH = Math.max(2, Math.round(h * k));
   renderer.setPixelRatio(1); renderer.setSize(RW, RH, false); rtMain.setSize(RW, RH); rtGeo.setSize(RW, RH); camera.aspect = w / h; camera.updateProjectionMatrix();
   const u = postMat.uniforms; u.px.value.set(1 / RW, 1 / RH); u.aspect.value = camera.aspect; u.tanH.value = Math.tan(camera.fov * Math.PI / 360); }
 addEventListener('resize', resize);
@@ -1460,12 +1461,18 @@ function frame(now) {
   carUI();
   // camera
   cam.dist += (cam.tDist - cam.dist) * (1 - Math.exp(-dt * 6)); { const zl = cam.tDist < 14 ? 'Zoom out' : 'Zoom in'; if (bZoom.textContent !== zl) bZoom.textContent = zl; }
-  const IN = NEW && boar.lv && !car, ty = (IN ? surf(boar.x, boar.z, boar)[0] : Math.max(surf(boar.x, boar.z)[0], hAt(boar.x, boar.z))) + 0.55 + cam.dist * 0.035, cp = Math.cos(cam.pitch), dir = _p.set(Math.sin(cam.yaw) * cp, Math.sin(cam.pitch), Math.cos(cam.yaw) * cp);
-  let k = 1; if (IN) { for (; k > 0.08; k -= 0.04) if (inVol(boar, boar.x + dir.x * cam.dist * k, ty + dir.y * cam.dist * k, boar.z + dir.z * cam.dist * k)) break; }
-  else for (; k > 0.12; k -= 0.06) if (!insideEnv(boar.x + dir.x * cam.dist * k, boar.z + dir.z * cam.dist * k)) break;
-  camera.position.set(boar.x + dir.x * cam.dist * k, ty + dir.y * cam.dist * k, boar.z + dir.z * cam.dist * k);
-  const cg = (camera.position.x > TX0 && camera.position.x < TX1 && camera.position.z > TZ0 && camera.position.z < TZ1 ? hAt(camera.position.x, camera.position.z) : farH(camera.position.x, camera.position.z) + 1.5) + 0.85; if (!IN && camera.position.y < cg) camera.position.y = cg;
-  camera.lookAt(boar.x, ty + 0.25, boar.z);
+  // indoors (new design: relax room, stair, vaults) the view is first person, through the jabalí's eyes: drag to look round, the stick walks where you look
+  const IN = NEW && boar.lv && !car, ty = Math.max(surf(boar.x, boar.z)[0], hAt(boar.x, boar.z)) + 0.55 + cam.dist * 0.035;
+  { const fw = IN ? FOV0 + 18 : FOV0, nr = IN ? 0.05 : 0.25; if (Math.abs(camera.fov - fw) > 0.05 || camera.near !== nr) { camera.fov += (fw - camera.fov) * (1 - Math.exp(-dt * 5)); camera.near = nr; camera.updateProjectionMatrix();
+    postMat.uniforms.near.value = nr; postMat.uniforms.tanH.value = Math.tan(camera.fov * Math.PI / 360); } }
+  boar.root.visible = !IN;
+  if (IN) { const ey = surf(boar.x, boar.z, boar)[0] + 0.95 * boar.scale, lp = clamp(cam.pitch * 0.8 - 0.12, -0.5, 0.75);
+    camera.position.set(boar.x, ey, boar.z); camera.lookAt(boar.x - Math.sin(cam.yaw) * Math.cos(lp), ey - Math.sin(lp), boar.z - Math.cos(cam.yaw) * Math.cos(lp)); }
+  else { const cp = Math.cos(cam.pitch), dir = _p.set(Math.sin(cam.yaw) * cp, Math.sin(cam.pitch), Math.cos(cam.yaw) * cp);
+    let k = 1; for (; k > 0.12; k -= 0.06) if (!insideEnv(boar.x + dir.x * cam.dist * k, boar.z + dir.z * cam.dist * k)) break;
+    camera.position.set(boar.x + dir.x * cam.dist * k, ty + dir.y * cam.dist * k, boar.z + dir.z * cam.dist * k);
+    const cg = (camera.position.x > TX0 && camera.position.x < TX1 && camera.position.z > TZ0 && camera.position.z < TZ1 ? hAt(camera.position.x, camera.position.z) : farH(camera.position.x, camera.position.z) + 1.5) + 0.85; if (camera.position.y < cg) camera.position.y = cg;
+    camera.lookAt(boar.x, ty + 0.25, boar.z); }
   sky.position.copy(camera.position);
   const S = STY[SI], sx = Math.round(boar.x / 2) * 2, sz = Math.round(boar.z / 2) * 2; sun.target.position.set(sx, hAt(sx, sz), sz); sun.position.set(sx + S.sun[0] * 150, hAt(sx, sz) + S.sun[1] * 150, sz + S.sun[2] * 150);
   // life
