@@ -19,15 +19,15 @@
   #styles { top: 10px; left: 50%; transform: translateX(-50%); }
   #tools { right: 10px; bottom: 10px; }
   #acts { right: 10px; bottom: 58px; }
-  #plan { top: 54px; left: 50%; transform: translateX(-50%); }
-  #plan button[data-m="1"][aria-pressed="true"] { background: #c8452e; }
   #bRun { display: none; }
   [hidden] { display: none !important; }
   #proj { top: 10px; right: 10px; }
   #bProj[aria-expanded="true"] { background: #2a2433; color: #fff8ea; }
   #projList { position: fixed; top: 58px; right: 10px; width: min(330px, calc(100vw - 20px)); background: rgba(255, 251, 242, .95); border: 1px solid rgba(42, 36, 51, .14); border-radius: 14px; padding: 6px; box-shadow: 0 8px 28px rgba(42, 36, 51, .2); z-index: 3; }
   #projList h2 { font: 600 11px/1 "IBM Plex Sans", system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; opacity: .55; margin: 8px 10px 6px; }
-  #projList button { display: block; width: 100%; text-align: left; border-radius: 10px; padding: 10px; }
+  .pj { padding: 10px; } .pj + .pj { border-top: 1px solid rgba(42, 36, 51, .1); }
+  .pjb { display: flex; gap: 6px; margin-top: 9px; } .pjb button { border: 1px solid rgba(42, 36, 51, .18); padding: 7px 12px; }
+  .pjb button[data-on] { min-width: 54px; } .pjb button[data-on][aria-pressed="true"] { background: #c8452e; border-color: #c8452e; color: #fff8ea; }
   #projList b { display: block; font: 700 15px/1.2 "Bricolage Grotesque", sans-serif; }
   #projList span { display: block; font-size: 12px; opacity: .7; margin-top: 4px; line-height: 1.35; }
   #tl { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); width: min(600px, calc(100vw - 20px)); z-index: 3; }
@@ -69,14 +69,13 @@
   <button data-s="1" aria-pressed="false">Pastel</button>
   <button data-s="2" aria-pressed="false">Painted</button>
 </div>
-<div id="plan" class="bar" role="group" aria-label="Plan"><button data-m="0" aria-pressed="true">Today</button><button data-m="1" aria-pressed="false" title="New design: sauna vault, swimming pond, waterfall, footbridge">New</button></div>
 <div id="proj" class="bar"><button id="bProj" aria-expanded="false" aria-controls="projList">Projects</button></div>
-<div id="projList" hidden><h2>Projects</h2><button data-p="back"><b>Dig out round the house, dry-stone wall &amp; bridge</b><span>From the road, round the back of the house and along the north side, the slope is dug down to the ground floor; a new dry-stone wall holds the bank and a timber bridge leads from the attic door to the top of the wall. Plays as a timelapse.</span></button><button data-p="sauna"><b>Sauna, vaulted cellar &amp; pond</b><span>The outbuilding comes down, two stone barrel vaults are built in the pit, earth goes over them, the outbuilding goes back up, then the pond. Plays as a timelapse.</span></button></div>
+<div id="projList" hidden><h2>Projects</h2><div class="pj"><b>Dig out round the house, dry-stone wall &amp; bridge</b><span>From the road, round the back of the house and along the north side, the slope is dug down to the ground floor; a new dry-stone wall holds the bank and a timber bridge leads from the attic door to the top of the wall.</span><div class="pjb"><button data-on="back" aria-pressed="false">Off</button><button data-p="back">Timelapse &#9654;</button></div></div><div class="pj"><b>Sauna, vaulted cellar &amp; pond</b><span>The outbuilding comes down, two stone barrel vaults are built in the pit, earth goes over them, the outbuilding goes back up, then the pond.</span><div class="pjb"><button data-on="sauna" aria-pressed="false">Off</button><button data-p="sauna">Timelapse &#9654;</button></div></div></div>
 <div id="tl" hidden><div id="tlCap"><b id="tlPh">Today</b><span id="tlWk"></span></div>
   <div class="bar"><input id="tlBar" type="range" min="0" max="1000" value="0" aria-label="Build progress"><button id="tlPlay" aria-pressed="false">Construct &#9654;</button><button id="tlX" aria-label="Close timelapse">&#10005;</button></div></div>
 <div id="tools" class="bar"><button id="bRun" aria-pressed="false">Run</button><button id="bZoom">Zoom out</button></div>
 <div id="acts" class="bar" role="group" aria-label="Jabalí"><button id="bCar" hidden>Drive</button><button id="bSit">Sit</button><button id="bRoll">Roll</button></div>
-<div id="hint"><span class="k">W A S D to walk · Shift to run · arrow keys or drag to look · wheel to zoom · C to sit · R to roll · E to drive · N for new / today</span><span class="t">Left stick to walk · right stick to turn · pinch to zoom</span></div>
+<div id="hint"><span class="k">W A S D to walk · Shift to run · arrow keys or drag to look · wheel to zoom · C to sit · R to roll · E to drive</span><span class="t">Left stick to walk · right stick to turn · pinch to zoom</span></div>
 <div id="stick" aria-hidden="true"><i></i></div>
 <div id="look" aria-hidden="true"><b>turn · look</b><i></i></div>
 <div id="err"></div>
@@ -84,7 +83,7 @@
 <script type="module">
 import * as THREE from 'three';
 const $ = s => document.querySelector(s);
-var TLF = 1, TLG = 1, TLFB = 1, TLGB = 1, BBON = false;            // timelapse: how far the clearing (TLF) and the new ground (TLG) have got; 1 outside the timelapse
+var TLF = 1, TLG = 1, TLFB = 1, TLGB = 1, BBON = false, BACKON = false;      // BACKON: the project behind the house is shown; NEW: the sauna, vaults and pond are            // timelapse: how far the clearing (TLF) and the new ground (TLG) have got; 1 outside the timelapse
 const D = await (await fetch('data.json')).json();
 
 // ------------------------------------------------------------------ helpers
@@ -762,7 +761,7 @@ const foliage = new THREE.InstancedMesh(blobGeo, M('white'), FOL.length); reg(fo
 const flowers = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), M('white3'), FLOW.length); reg(flowers, { outline: false, cast: false }); world.add(flowers);
 { const m = new THREE.Matrix4(), q = new THREE.Quaternion(); FLOW.forEach((f, i) => { m.compose(V3(f.x, f.y, f.z), q, V3(f.s, f.s * 0.8, f.s)); flowers.setMatrixAt(i, m); }); }
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = V3(), _sc = V3(), _c = new THREE.Color();
-function swayFoliage(t) { const nw = typeof NEW !== 'undefined' && NEW; for (let i = 0; i < FOL.length; i++) { const f = FOL[i], w = f.sway * 0.28, ph = f.x * 0.21 + f.z * 0.17; const hk = nw && f.hidNew ? (f.bk ? TLFB : TLF) : 0; if (hk >= 0.999) { foliage.setMatrixAt(i, _m.makeScale(0, 0, 0)); continue; } _p.set(f.x + (Math.sin(t * 0.9 + ph) + 0.4 * Math.sin(t * 2.3 + ph * 1.7)) * w, f.y + (nw && f.dyNew || 0) * (f.bk ? TLGB : TLG), f.z + Math.cos(t * 0.7 + ph) * w * 0.6); _e.set(0, f.rot, Math.sin(t * 1.1 + ph) * 0.05 * f.sway); _q.setFromEuler(_e); _sc.set(f.sx, f.sy, f.sz).multiplyScalar(1 - hk); _m.compose(_p, _q, _sc); foliage.setMatrixAt(i, _m); } foliage.instanceMatrix.needsUpdate = true; }
+function swayFoliage(t) { const nw = typeof NEW !== 'undefined' && NEW; for (let i = 0; i < FOL.length; i++) { const f = FOL[i], w = f.sway * 0.28, ph = f.x * 0.21 + f.z * 0.17; const on = f.bk ? BACKON : nw, hk = on && f.hidNew ? (f.bk ? TLFB : TLF) : 0; if (hk >= 0.999) { foliage.setMatrixAt(i, _m.makeScale(0, 0, 0)); continue; } _p.set(f.x + (Math.sin(t * 0.9 + ph) + 0.4 * Math.sin(t * 2.3 + ph * 1.7)) * w, f.y + (on && f.dyNew || 0) * (f.bk ? TLGB : TLG), f.z + Math.cos(t * 0.7 + ph) * w * 0.6); _e.set(0, f.rot, Math.sin(t * 1.1 + ph) * 0.05 * f.sway); _q.setFromEuler(_e); _sc.set(f.sx, f.sy, f.sz).multiplyScalar(1 - hk); _m.compose(_p, _q, _sc); foliage.setMatrixAt(i, _m); } foliage.instanceMatrix.needsUpdate = true; }
 swayFoliage(0);
 
 // ------------------------------------------------------------------ grass
@@ -1244,7 +1243,7 @@ B3.build(BACKG);
   for (let k = 0; k < BSTRIP.length; k += 4) { const a = BSTRIP[k], b1 = BSTRIP[k + 1], c = BSTRIP[k + 3], up = (b1[2] - a[2]) * (c[0] - a[0]) - (b1[0] - a[0]) * (c[2] - a[2]) > 0; up ? idx.push(k, k + 1, k + 2, k, k + 2, k + 3) : idx.push(k, k + 2, k + 1, k, k + 3, k + 2); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
   const m = reg(new THREE.Mesh(g, groundMat), { cast: false, id: 1 }); m.userData.strip = true; BACKG.add(m); }
-const backBlocked = (x, z, rad) => NEW && !(BBON && inR(BBR, x, z)) && BWALL.some(([a, b, n]) => segDist([[a[0] - n[0] * 0.3, a[1] - n[1] * 0.3], [b[0] - n[0] * 0.3, b[1] - n[1] * 0.3]], x, z) < 0.32 + rad * 0.5);
+const backBlocked = (x, z, rad) => BACKON && !(BBON && inR(BBR, x, z)) && BWALL.some(([a, b, n]) => segDist([[a[0] - n[0] * 0.3, a[1] - n[1] * 0.3], [b[0] - n[0] * 0.3, b[1] - n[1] * 0.3]], x, z) < 0.32 + rad * 0.5);
 
 // what moves when switching: ground heights, grass, flowers, bushes
 const POS1 = groundGeo.attributes.position.array.slice(), NOR1 = groundGeo.attributes.normal.array.slice();
@@ -1252,26 +1251,28 @@ for (let k = 0; k < NX * NZ; k++) groundGeo.attributes.position.array[k * 3 + 1]
 groundGeo.computeVertexNormals();
 const POS2 = groundGeo.attributes.position.array.slice(), NOR2 = groundGeo.attributes.normal.array.slice();
 groundGeo.attributes.position.array.set(POS1); groundGeo.attributes.normal.array.set(NOR1);
+const BREG = new Uint8Array(NX * NZ), THC = new Float32Array(NX * NZ); for (let k = 0; k < NX * NZ; k++) BREG[k] = inR(BZONE, POS1[k * 3], POS1[k * 3 + 2]) ? 1 : 0;
 const inZone = (x, z) => inR(BZONE, x, z) || (x > 16.5 && x < 47.5 && z > 1.5 && z < 26.5) || Math.hypot(x - INTAKE[0], z - INTAKE[1]) < 1.5;
 const GAFF = [];
 for (const im of GRASS) { const c = im.userData; for (let i = 0, n = c.pts.length / 4; i < n; i++) { const x = c.pts[i * 4], z = c.pts[i * 4 + 1]; if (!inZone(x, z)) continue;
   const m1 = new THREE.Matrix4(); im.getMatrixAt(i, m1); const hide = newHide(x, z), dy = h2At(x, z) - hAt(x, z); if (!hide && Math.abs(dy) < 0.005) continue;
   const m2 = hide ? new THREE.Matrix4().makeScale(0, 0, 0) : m1.clone(); if (!hide) m2.elements[13] += dy; GAFF.push({ im, i, m1, m2 }); } }
 const FAFF = [];
+const gaffB = () => { for (const a of [...GAFF, ...FAFF]) a.b = inR(BZONE, a.m1.elements[12], a.m1.elements[14]); };
 FLOW.forEach((f, i) => { if (!inZone(f.x, f.z)) return; const m1 = new THREE.Matrix4(); flowers.getMatrixAt(i, m1); const hide = newHide(f.x, f.z), dy = h2At(f.x, f.z) - hAt(f.x, f.z); if (!hide && Math.abs(dy) < 0.005) return;
   const m2 = hide ? new THREE.Matrix4().makeScale(0, 0, 0) : m1.clone(); if (!hide) m2.elements[13] += dy; FAFF.push({ i, m1, m2 }); });
 for (const f of FOL) if (inZone(f.x, f.z)) { f.hidNew = newHide(f.x, f.z) || pondD(f.x, f.z) < 0.9; f.dyNew = h2At(f.x, f.z) - hAt(f.x, f.z); }
 for (const t of TRUNKS) t.hidNew = inZone(t[0], t[1]) && (newHide(t[0], t[1]) || pondD(t[0], t[1]) < 1.2);
-for (const f of FOL) f.bk = inR(BZONE, f.x, f.z);
+for (const f of FOL) f.bk = inR(BZONE, f.x, f.z); gaffB();
 // gravel on the dug yard behind the house; it shares the ground's vertices
 const BGRAV = (() => { const pa = groundGeo.attributes.position, idx = [];
   for (let j = 0; j < NZ - 1; j++) for (let i = 0; i < NX - 1; i++) { const a = j * NX + i, b = a + 1, c = a + NX, d = c + 1, x0 = TX0 + i * DX, z0 = TZ0 + j * DX; if (byFloor(x0, z0) && byFloor(x0 + DX, z0 + DX) && x0 + DX <= 1.0 + 1e-6) idx.push(a, c, b, b, c, d); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', pa); g.setAttribute('normal', groundGeo.attributes.normal); g.setIndex(idx); const m = reg(new THREE.Mesh(g, M('dirt')), { cast: false }); m.position.y = 0.03; m.frustumCulled = false; BACKG.add(m); return m; })();
 
 // walking in the new design: swim in the pond, cross the deck and the footbridge, never through the vault wall or the rill
-function raisedAt(x, z, b) { if ((b ? b.onBB : BBON) && inR(BBR, x, z)) return bbY(x, z); if (inR(BRIDGE, x, z)) return bridgeY(x); if (inR(DECKR, x, z)) return DECKY; return null; }
-function surf(x, z, b) { if (!NEW) return [wadeAt(x, z), 0]; if (b && b.lv) return [b.lv === 1 ? RLX.y : b.lv === 2 ? VF : VF + clamp(b.st, 0, 1) * (RLX.y - VF), 3]; const r = raisedAt(x, z, b); if (r !== null) return [r, 2]; const g = wadeAt(x, z); return g < WL - 0.3 && pondD(x, z) < 0.3 ? [WL, 1] : [g, 0]; }
-function newBlocked(x, z, rad) { if (backBlocked(x, z, rad)) return true; return (rdist(x, z, FACE) < rad * 0.6 && !(z > VDOOR[0] + 0.08 && z < VDOOR[1] - 0.08 && hAt(x, z) < -3)) || (rdist(x, z, OBR) < rad && !(x < OBR[0] + 0.3 && z > WDOOR[0] + 0.1 && z < WDOOR[1] - 0.1))
+function raisedAt(x, z, b) { if (BACKON && (b ? b.onBB : BBON) && inR(BBR, x, z)) return bbY(x, z); if (inR(BRIDGE, x, z)) return bridgeY(x); if (inR(DECKR, x, z)) return DECKY; return null; }
+function surf(x, z, b) { if (!NEW) { if (BACKON && (b ? b.onBB : BBON) && inR(BBR, x, z)) return [bbY(x, z), 2]; return [wadeAt(x, z), 0]; } if (b && b.lv) return [b.lv === 1 ? RLX.y : b.lv === 2 ? VF : VF + clamp(b.st, 0, 1) * (RLX.y - VF), 3]; const r = raisedAt(x, z, b); if (r !== null) return [r, 2]; const g = wadeAt(x, z); return g < WL - 0.3 && pondD(x, z) < 0.3 ? [WL, 1] : [g, 0]; }
+function newBlocked(x, z, rad) { return (rdist(x, z, FACE) < rad * 0.6 && !(z > VDOOR[0] + 0.08 && z < VDOOR[1] - 0.08 && hAt(x, z) < -3)) || (rdist(x, z, OBR) < rad && !(x < OBR[0] + 0.3 && z > WDOOR[0] + 0.1 && z < WDOOR[1] - 0.1))
   || rillNear(x, z)[0] < 0.32 + rad * 0.4 || Math.hypot(x - STOVE[0], z - STOVE[1]) < 0.15 + rad * 0.5 || Math.hypot(x - INTAKE[0], z - INTAKE[1]) < 0.9 + rad * 0.5; }
 // walking into, inside and out of the relax room, the vaults and the spiral stair (new design). b.lv: 0 outside, 1 relax room, 2 vaults, 3 on the stair (b.st 0 bottom .. 1 top)
 function obMove(b, nx, nz, rad) {
@@ -1305,19 +1306,23 @@ function obStep(b, x, z, rr) {
   if (dS < 0.22) return false;
   let da = aS - b.sa; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
   b.st = clamp(b.st + da / (2 * Math.PI), -0.15, 1.15); b.sa = aS; return put(3); }
-function stepOK(ox, oz, nx, nz) { if (!NEW || (inR([28.9, 29.8, 15.0, 15.9], ox, oz) && inR([28.9, 29.8, 15.0, 15.9], nx, nz))) return true; const a = surf(ox, oz), b = surf(nx, nz); if ((a[1] === 2) !== (b[1] === 2)) { if (a[1] === 1 || b[1] === 1) return false; if (Math.abs(a[0] - b[0]) > 0.4) return false; } return true; }
-function setMode(on) {
+function stepOK(ox, oz, nx, nz) { if ((!NEW && !BACKON) || (inR([28.9, 29.8, 15.0, 15.9], ox, oz) && inR([28.9, 29.8, 15.0, 15.9], nx, nz))) return true; const a = surf(ox, oz), b = surf(nx, nz); if ((a[1] === 2) !== (b[1] === 2)) { if (a[1] === 1 || b[1] === 1) return false; if (Math.abs(a[0] - b[0]) > 0.4) return false; } return true; }
+const projHash = () => NEW && BACKON ? '-new' : NEW ? '-sauna' : BACKON ? '-back' : '';
+// each project is shown or not on its own: the sauna with vaults and pond (NEW), the dig behind the house with its wall and bridge (BACKON)
+function setProj(so, bo) {
   if (car) getOut(true);
-  for (const b of [boar, ...PIGS]) { if (b.lv) { b.x = 16.9; b.z = 15.9; } b.lv = 0; }     // anyone indoors steps out by the west door
-  NEW = on; HA = on ? TH2 : TH; NEWG.visible = on; OLDG.visible = !on; BACKG.visible = on; OLDBK.visible = !on; for (const b of [boar, ...PIGS]) b.onBB = false; BBON = false; GCUT.value = on ? 1 : 0; SOLIDS[3] = on ? [1e6, 1e6, 1e6, 1e6] : OBENV;
+  for (const b of [boar, ...PIGS]) { if (b.lv) { b.x = 16.9; b.z = 15.9; } b.lv = 0; b.onBB = false; } BBON = false;     // anyone indoors steps out by the west door
+  NEW = so; BACKON = bo; for (let k = 0; k < NX * NZ; k++) THC[k] = (BREG[k] ? bo : so) ? TH2[k] : TH[k]; HA = THC;
+  NEWG.visible = so; OLDG.visible = !so; BACKG.visible = bo; OLDBK.visible = !bo; GCUT.value = so ? 1 : 0; SOLIDS[3] = so ? [1e6, 1e6, 1e6, 1e6] : OBENV;
   for (const c of CARS) { if (carHits(c, c.x, c.z, c.yaw) > 2) [c.x, c.z, c.yaw] = c.home; placeCar(c); }
-  const pa = groundGeo.attributes.position, na = groundGeo.attributes.normal; pa.array.set(on ? POS2 : POS1); na.array.set(on ? NOR2 : NOR1); pa.needsUpdate = na.needsUpdate = true;
-  const touched = new Set(); for (const a of GAFF) { a.im.setMatrixAt(a.i, on ? a.m2 : a.m1); touched.add(a.im); } touched.forEach(im => im.instanceMatrix.needsUpdate = true);
-  for (const a of FAFF) flowers.setMatrixAt(a.i, on ? a.m2 : a.m1); flowers.instanceMatrix.needsUpdate = true;
-  for (const t of TRUNKS) t.hid = on && t.hidNew;
-  document.querySelectorAll('#plan button[data-m]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.m === (on ? 1 : 0))));
-  try { history.replaceState(null, '', '#' + ['ink', 'soft', 'painted'][SI] + (on ? '-new' : '')); } catch (e) {}
-  if (on && !visitedNew) { visitedNew = true; Object.assign(boar, { x: 26.2, z: 21.2, yaw: -2.2 }); PIGS.forEach((p, i) => { p.x = boar.x - 1.2 - i * 0.5; p.z = boar.z + (i - 1) * 0.6; }); cam.yaw = 0.55; cam.pitch = 0.36; cam.tDist = 12; }
+  const pa = groundGeo.attributes.position, na = groundGeo.attributes.normal, P = pa.array, N = na.array;
+  for (let k = 0; k < NX * NZ; k++) { const i = k * 3, on = BREG[k] ? bo : so, A = on ? POS2 : POS1, M = on ? NOR2 : NOR1; P[i + 1] = A[i + 1]; N[i] = M[i]; N[i + 1] = M[i + 1]; N[i + 2] = M[i + 2]; }
+  pa.needsUpdate = na.needsUpdate = true;
+  const touched = new Set(); for (const a of GAFF) { a.im.setMatrixAt(a.i, (a.b ? bo : so) ? a.m2 : a.m1); touched.add(a.im); } touched.forEach(im => im.instanceMatrix.needsUpdate = true);
+  for (const a of FAFF) flowers.setMatrixAt(a.i, (a.b ? bo : so) ? a.m2 : a.m1); flowers.instanceMatrix.needsUpdate = true;
+  for (const t of TRUNKS) t.hid = (inR(BZONE, t[0], t[1]) ? bo : so) && t.hidNew;
+  document.querySelectorAll('#projList [data-on]').forEach(b => { const on = b.dataset.on === 'sauna' ? so : bo; b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; });
+  try { history.replaceState(null, '', '#' + ['ink', 'soft', 'painted'][SI] + projHash()); } catch (e) {}
 }
 
 // ------------------------------------------------------------------ the jabalí family (after the character sketch: standing, sitting and chilling, rolling)
@@ -1433,8 +1438,8 @@ function poseBoar(b, t, dt) {
   const f = 0.4 * b.scale, sl = surf(b.x - Math.sin(b.yaw) * f, b.z - Math.cos(b.yaw) * f, b)[0] - surf(b.x + Math.sin(b.yaw) * f, b.z + Math.cos(b.yaw) * f, b)[0];
   if (kind === 1) { b.root.position.set(b.x, WL - 0.5 * b.scale + Math.sin(t * 2.2 + b.scale * 7) * 0.025, b.z); b.root.rotation.set(-0.12, b.yaw, 0, 'YXZ'); b.head.rotation.x = -0.25; return; }
   b.root.position.set(b.x, g, b.z); b.root.rotation.set(kind === 2 ? 0 : Math.atan2(sl, 2 * f) * (1 - b.roll), b.yaw, 0, 'YXZ'); }
-function walkable(x, z, rad) { if (!inPoly(x, z) || x > TX1 - 6 || z > TZ1 - 6 || x < TX0 + 6 || z < TZ0 + 6) return false; for (const r of SOLIDS) if (rdist(x, z, r) < rad) return false; for (const t of TRUNKS) if (!t.hid && Math.hypot(x - t[0], z - t[1]) < t[2] + rad * 0.5) return false; if (NEW && newBlocked(x, z, rad)) return false; for (const c of CARS) if (carDist(c, x, z) < rad * 0.8) return false; return true; }
-function moveTo(b, nx, nz, rad) { if (NEW && obMove(b, nx, nz, rad)) return; BBON = NEW && (!!b.onBB || hAt(b.x, b.z) > 1.3); const ok = (x, z) => walkable(x, z, rad) && stepOK(b.x, b.z, x, z); if (ok(nx, nz)) { b.x = nx; b.z = nz; } else if (ok(nx, b.z)) b.x = nx; else if (ok(b.x, nz)) b.z = nz; b.onBB = BBON && inR(BBR, b.x, b.z); BBON = !!boar.onBB; }
+function walkable(x, z, rad) { if (!inPoly(x, z) || x > TX1 - 6 || z > TZ1 - 6 || x < TX0 + 6 || z < TZ0 + 6) return false; for (const r of SOLIDS) if (rdist(x, z, r) < rad) return false; for (const t of TRUNKS) if (!t.hid && Math.hypot(x - t[0], z - t[1]) < t[2] + rad * 0.5) return false; if (NEW && newBlocked(x, z, rad)) return false; if (backBlocked(x, z, rad)) return false; for (const c of CARS) if (carDist(c, x, z) < rad * 0.8) return false; return true; }
+function moveTo(b, nx, nz, rad) { if (NEW && obMove(b, nx, nz, rad)) return; BBON = BACKON && (!!b.onBB || hAt(b.x, b.z) > 1.3); const ok = (x, z) => walkable(x, z, rad) && stepOK(b.x, b.z, x, z); if (ok(nx, nz)) { b.x = nx; b.z = nz; } else if (ok(nx, b.z)) b.x = nx; else if (ok(b.x, nz)) b.z = nz; b.onBB = BBON && inR(BBR, b.x, b.z); BBON = !!boar.onBB; }
 const turnTo = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * k; };
 
 // ------------------------------------------------------------------ post process (one pass: filter, contact shade, outlines, paper)
@@ -1510,14 +1515,14 @@ function applyStyle(si) {
   grassU.uFlat.value = si === 0 ? 1 : 0; waterMat.uniforms.uCol.value.set(PAL.water[si]); riverMat.uniforms.uFlat.value = si === 0 ? 1 : 0;
   document.querySelectorAll('#styles button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.s === si)));
   recolorNew(si);
-  try { history.replaceState(null, '', '#' + ['ink', 'soft', 'painted'][si] + (NEW ? '-new' : '')); } catch (e) {}
+  try { history.replaceState(null, '', '#' + ['ink', 'soft', 'painted'][si] + projHash()); } catch (e) {}
 }
 
 // ------------------------------------------------------------------ camera and input
 const cam = { yaw: 0.62, pitch: 0.25, dist: 15, tDist: 15 };
 let FOV0 = 46;
 const keys = new Set(); let stickV = [0, 0], lookV = [0, 0], fpOn = false, GLASSM = null;
-addEventListener('keydown', e => { if (e.target.tagName === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return; keys.add(e.key.toLowerCase()); if ('123'.includes(e.key)) applyStyle(+e.key - 1); if ((e.key === 'n' || e.key === 'N') && !TL.on) setMode(!NEW); if ((e.key === 'r' || e.key === 'R') && !e.repeat) rollBoar(); if ((e.key === 'c' || e.key === 'C') && !e.repeat) sitBoar(); if ((e.key === 'e' || e.key === 'E') && !e.repeat) toggleCar(); if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault(); });
+addEventListener('keydown', e => { if (e.target.tagName === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return; keys.add(e.key.toLowerCase()); if ('123'.includes(e.key)) applyStyle(+e.key - 1); if ((e.key === 'r' || e.key === 'R') && !e.repeat) rollBoar(); if ((e.key === 'c' || e.key === 'C') && !e.repeat) sitBoar(); if ((e.key === 'e' || e.key === 'E') && !e.repeat) toggleCar(); if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault(); });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());
 const ptrs = new Map(); let pinch = 0;
 canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; });
@@ -1532,7 +1537,6 @@ $('#bSit').onclick = sitBoar; $('#bCar').onclick = toggleCar; $('#bRoll').onclic
 $('#bRun').onclick = e => { runOn = !runOn; e.currentTarget.setAttribute('aria-pressed', String(runOn)); };
 bZoom.onclick = () => { const out = cam.tDist < 14; cam.tDist = out ? 27 : 3.6; cam.pitch = out ? 0.5 : 0.22; };
 document.querySelectorAll('#styles button').forEach(b => b.onclick = () => applyStyle(+b.dataset.s));
-document.querySelectorAll('#plan button[data-m]').forEach(b => b.onclick = () => setMode(b.dataset.m === '1'));
 const mkStick = (st, out) => { const knob = st.querySelector('i'); let id = null; const set = e => { const r = st.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / (r.width / 2), y = (e.clientY - r.top - r.height / 2) / (r.height / 2); const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } out[0] = x; out[1] = y; knob.style.transform = `translate(${x * 33}px,${y * 33}px)`; };
   st.addEventListener('pointerdown', e => { id = e.pointerId; st.setPointerCapture(id); set(e); }); st.addEventListener('pointermove', e => { if (e.pointerId === id) set(e); });
   const end = () => { id = null; out[0] = out[1] = 0; knob.style.transform = ''; }; st.addEventListener('pointerup', end); st.addEventListener('pointercancel', end); };
@@ -1548,7 +1552,7 @@ const TLPH = [[0, 'Today'], [0.002, 'Taking down the outbuilding, clearing the s
 const TLPHB = [[0, 'Today'], [0.002, 'Clearing round the back: turf, bushes, the old walls'], [0.08, 'Digging out round the back of the house'], [0.30, 'The dry-stone wall, row by row'],
   [0.60, 'Backfilling behind the wall'], [0.66, 'Gravel in the yard'], [0.70, 'The bridge: beams, deck, posts and handrail'], [0.93, 'Grass grows back on the bank'], [0.999, 'Finished']];
 const PROJ = { sauna: { dur: 32, weeks: 32, c: [28.6, -2.6, 14.8], yaw: 1.05, pitch: 0.5, dist: 27, ph: TLPH }, back: { dur: 22, weeks: 14, c: [4.0, 0.0, 14.5], yaw: 3.0, pitch: 0.95, dist: 31, ph: TLPHB } };
-let BREG, TLBSOL = [], TLBOLD = [], TLDIG, TLFILL, POSD, NORD, VREG, TLSOL = [], TLOLD = [], TLOB = [], TLPOND = null, TLLATE = [], GIMS, TLPIT, TLBASIN;
+let TLBSOL = [], TLBOLD = [], TLDIG, TLFILL, POSD, NORD, VREG, TLSOL = [], TLOLD = [], TLOB = [], TLPOND = null, TLLATE = [], GIMS, TLPIT, TLBASIN;
 const tlCnt = (T, t) => { let lo = 0, hi = T.length; while (lo < hi) { const m = (lo + hi) >> 1; if (T[m] <= t) lo = m + 1; else hi = m; } return lo; };
 // reorders a merged mesh's triangles by build time; returns the sorted times
 function tlSort(mesh, key) { const g = mesh.geometry, P = g.attributes.position.array, I = g.index.array, n = I.length / 3, tri = new Array(n);
@@ -1579,7 +1583,6 @@ function tlWhenB(x, y, z, key) { const n = (v, a, b) => clamp((v - a) / (b - a),
 function tlPrep() {
   if (TL.ready) return; TL.ready = true;
   // ground while dug: the lower of today and new, and an open pit round the vaults (steep sides, never west of the outbuilding)
-  BREG = new Uint8Array(NX * NZ); for (let k = 0; k < NX * NZ; k++) BREG[k] = inR(BZONE, POS1[k * 3], POS1[k * 3 + 2]) ? 1 : 0;
   POSD = POS1.slice(); VREG = new Uint8Array(NX * NZ);
   for (let k = 0; k < NX * NZ; k++) { const x = POS1[k * 3], z = POS1[k * 3 + 2]; let y = Math.min(POS1[k * 3 + 1], POS2[k * 3 + 1]);
     if (x > TLPITR[0] - 0.2) { const d = rdist(x, z, TLPITR); if (d < 4) y = Math.min(y, VF - 0.12 + d * 1.5); } if (BREG[k]) y = POS1[k * 3 + 1]; POSD[k * 3 + 1] = y; VREG[k] = tlInV(x, z) ? 1 : 0; }
@@ -1603,7 +1606,7 @@ function tlPrep() {
   // today's floor, partition and door in the outbuilding go from the top down
   OLDG.traverse(o => { if (o.isMesh && o.geometry.index) { const T = tlSort(o, (x, y) => y), lo = T[0], hi = T[T.length - 1]; TLOLD.push({ m: o, T: T.map(v => (v - lo) / Math.max(0.01, hi - lo)) }); } });
   for (const a of [...GAFF, ...FAFF]) { const e = a.m2.elements; a.hide = e[0] === 0 && e[5] === 0 && e[10] === 0; a.v = tlInV(a.m1.elements[12], a.m1.elements[14]); }
-  GIMS = new Set(GAFF.map(a => a.im)); for (const a of [...GAFF, ...FAFF]) a.b = inR(BZONE, a.m1.elements[12], a.m1.elements[14]);
+  GIMS = new Set(GAFF.map(a => a.im)); 
   // the whole outbuilding (walls, windows, doors, roof) lives in the house's merged meshes: move its triangles to the end of each index, lowest first, so a draw range can take it down and put it up again
   const OBX = [17.2, 23.8, 10.2, 19.45];
   for (const m of HOUSEM) { const g = m.geometry, P = g.attributes.position.array, I = g.index.array, n = I.length / 3, keep = [], ob = [];
@@ -1619,14 +1622,14 @@ function tlMix(m1, m2, sc, dyk) { const e = _tm.elements, a = m1.elements; for (
 // the vault pit is dug and filled again on its own; the rest (pond, banks) moves later in one go; behind the house the dig is already done in this project
 function tlGround(kdV, kvV, kP) { const pa = groundGeo.attributes.position, na = groundGeo.attributes.normal, P = pa.array, N = na.array;
   for (let k = 0, n = NX * NZ; k < n; k++) { const i = k * 3; let A, B, f;
-    if (BREG[k]) { P[i + 1] = POS2[i + 1]; N[i] = NOR2[i]; N[i + 1] = NOR2[i + 1]; N[i + 2] = NOR2[i + 2]; continue; }
+    if (BREG[k]) { const A = BACKON ? POS2 : POS1, M = BACKON ? NOR2 : NOR1; P[i + 1] = A[i + 1]; N[i] = M[i]; N[i + 1] = M[i + 1]; N[i + 2] = M[i + 2]; continue; }
     if (VREG[k]) { if (kvV > 0) { A = POSD; B = POS2; f = kvV; } else { A = POS1; B = POSD; f = kdV; } if (kvV > 0) { N[i] = NORD[i] + (NOR2[i] - NORD[i]) * f; N[i + 1] = NORD[i + 1] + (NOR2[i + 1] - NORD[i + 1]) * f; N[i + 2] = NORD[i + 2] + (NOR2[i + 2] - NORD[i + 2]) * f; } else { N[i] = NOR1[i] + (NORD[i] - NOR1[i]) * f; N[i + 1] = NOR1[i + 1] + (NORD[i + 1] - NOR1[i + 1]) * f; N[i + 2] = NOR1[i + 2] + (NORD[i + 2] - NOR1[i + 2]) * f; } }
     else { A = POS1; B = POS2; f = kP; N[i] = NOR1[i] + (NOR2[i] - NOR1[i]) * f; N[i + 1] = NOR1[i + 1] + (NOR2[i + 1] - NOR1[i + 1]) * f; N[i + 2] = NOR1[i + 2] + (NOR2[i + 2] - NOR1[i + 2]) * f; }
     P[i + 1] = A[i + 1] + (B[i + 1] - A[i + 1]) * f; }
   pa.needsUpdate = na.needsUpdate = true; }
 // behind the house: today everywhere else; there the yard is dug first, the old trench filled in after the wall is up
 function tlGroundB(kdig, kfill) { const pa = groundGeo.attributes.position, na = groundGeo.attributes.normal, P = pa.array, N = na.array;
-  for (let k = 0, n = NX * NZ; k < n; k++) { const i = k * 3, f = BREG[k] ? (POS2[i + 1] < POS1[i + 1] ? kdig : kfill) : 0;
+  for (let k = 0, n = NX * NZ; k < n; k++) { const i = k * 3, f = BREG[k] ? (POS2[i + 1] < POS1[i + 1] ? kdig : kfill) : NEW ? 1 : 0;
     P[i + 1] = POS1[i + 1] + (POS2[i + 1] - POS1[i + 1]) * f; N[i] = NOR1[i] + (NOR2[i] - NOR1[i]) * f; N[i + 1] = NOR1[i + 1] + (NOR2[i + 1] - NOR1[i + 1]) * f; N[i + 2] = NOR1[i + 2] + (NOR2[i + 2] - NOR1[i + 2]) * f; }
   pa.needsUpdate = na.needsUpdate = true; }
 const TLK = {};
@@ -1634,12 +1637,12 @@ function tlGrass(mx) { for (const a of GAFF) a.im.setMatrixAt(a.i, mx(a)); GIMS.
 function tlSauna(t) {
   const kc = sstep(0, 0.10, t), kdV = sstep(0.10, 0.20, t), kvV = sstep(0.46, 0.56, t), kP = sstep(0.68, 0.76, t);
   TLF = kc; TLG = kvV; TLFB = TLGB = 1; GCUT.value = t > 0.565 ? 1 : 0;
-  const gk = 's' + kdV + ',' + kvV + ',' + kP; if (TLK.g !== gk) { TLK.g = gk; tlGround(kdV, kvV, kP); }
+  const gk = 's' + BACKON + kdV + ',' + kvV + ',' + kP; if (TLK.g !== gk) { TLK.g = gk; tlGround(kdV, kvV, kP); }
   TLPIT.visible = t > 0.102 && kvV < 0.55; TLBASIN.visible = t > 0.682 && t < 0.92;
   // grass and flowers: cleared where the works are, lifted with the turf where the ground moves, growing back on the new earth; the vault pit first, the pond later
   const hV = 1 - kc, hP = 1 - sstep(0.66, 0.70, t), lV = 1 - sstep(0.10, 0.15, t), gV = sstep(0.50, 0.60, t), lP = 1 - sstep(0.68, 0.72, t), gP = sstep(0.84, 0.92, t);
-  const fk = 's' + [hV, hP, lV, gV, lP, gP].join(); if (TLK.f !== fk) { TLK.f = fk;
-    tlGrass(a => a.b ? a.m2 : a.hide ? tlMix(a.m1, a.m2, a.v ? hV : hP, 0) : a.v ? (t < 0.4 ? tlMix(a.m1, a.m2, lV, 0) : tlMix(a.m1, a.m2, gV, 1)) : (t < 0.8 ? tlMix(a.m1, a.m2, lP, 0) : tlMix(a.m1, a.m2, gP, 1))); }
+  const fk = 's' + BACKON + [hV, hP, lV, gV, lP, gP].join(); if (TLK.f !== fk) { TLK.f = fk;
+    tlGrass(a => a.b ? (BACKON ? a.m2 : a.m1) : a.hide ? tlMix(a.m1, a.m2, a.v ? hV : hP, 0) : a.v ? (t < 0.4 ? tlMix(a.m1, a.m2, lV, 0) : tlMix(a.m1, a.m2, gV, 1)) : (t < 0.8 ? tlMix(a.m1, a.m2, lP, 0) : tlMix(a.m1, a.m2, gP, 1))); }
   { const kdem = clamp((t - 0.005) / 0.09, 0, 1), kreb = clamp((t - 0.565) / 0.11, 0, 1), u = t < 0.3 ? (kdem >= 1 ? -1 : 1 - kdem) : (kreb <= 0 ? -1 : kreb);
     for (const o of TLOB) o.m.geometry.setDrawRange(0, (o.base + tlCnt(o.U, u)) * 3); }
   OLDG.visible = true; const ko = sstep(0.02, 0.10, t); for (const o of TLOLD) o.m.geometry.setDrawRange(0, tlCnt(o.T, ko >= 1 ? -1 : 1 - ko) * 3);
@@ -1648,19 +1651,19 @@ function tlSauna(t) {
   for (const o of TLLATE) o.visible = t >= 0.97;
   if (REEDS.mesh) REEDS.mesh.count = Math.round(REEDS.length * sstep(0.88, 0.95, t));
   // behind the house it is already done
-  for (const o of TLBSOL) o.m.geometry.setDrawRange(0, Infinity); OLDBK.visible = false; BGRAV.visible = true; TLDIG.visible = TLFILL.visible = false;
+  for (const o of TLBSOL) o.m.geometry.setDrawRange(0, Infinity); OLDBK.visible = !BACKON; BACKG.visible = BACKON; BGRAV.visible = true; TLDIG.visible = TLFILL.visible = false;
 }
 // behind the house, as it would be built: turf and the old trench wall off, dig down to the ground floor, the wall row by row, backfill, gravel, the bridge last
 function tlBack(t) {
-  TLF = TLG = 0; GCUT.value = 0; TLPIT.visible = TLBASIN.visible = false; OLDG.visible = true;
-  for (const o of TLOB) o.m.geometry.setDrawRange(0, Infinity); for (const o of TLOLD) o.m.geometry.setDrawRange(0, Infinity); for (const o of TLSOL) o.m.geometry.setDrawRange(0, 0);
-  if (TLPOND) TLPOND.visible = false; for (const o of TLLATE) o.visible = false; if (REEDS.mesh) REEDS.mesh.count = 0;
+  const so = NEW; TLF = TLG = 1; GCUT.value = so ? 1 : 0; TLPIT.visible = TLBASIN.visible = false; OLDG.visible = !so; NEWG.visible = so;      // the sauna project as it is switched
+  for (const o of TLOB) o.m.geometry.setDrawRange(0, Infinity); for (const o of TLOLD) o.m.geometry.setDrawRange(0, Infinity); for (const o of TLSOL) o.m.geometry.setDrawRange(0, Infinity);
+  if (TLPOND) { TLPOND.visible = so; TLPOND.position.y = 0; } for (const o of TLLATE) o.visible = true; if (REEDS.mesh) REEDS.mesh.count = REEDS.length;
   const kc = sstep(0.002, 0.08, t), kdig = sstep(0.08, 0.30, t), kfill = sstep(0.60, 0.66, t);
   TLFB = kc; TLGB = kfill;
-  const gk = 'b' + kdig + ',' + kfill; if (TLK.g !== gk) { TLK.g = gk; tlGroundB(kdig, kfill); }
+  const gk = 'b' + NEW + kdig + ',' + kfill; if (TLK.g !== gk) { TLK.g = gk; tlGroundB(kdig, kfill); }
   TLDIG.visible = t > 0.085 && t < 0.68; TLFILL.visible = kfill > 0.02 && t < 0.93; BGRAV.visible = t >= 0.68;
   const hB = 1 - kc, lB = 1 - sstep(0.57, 0.61, t), gB = sstep(0.93, 0.99, t);
-  const fk = 'b' + [hB, lB, gB].join(); if (TLK.f !== fk) { TLK.f = fk; tlGrass(a => !a.b ? a.m1 : a.hide ? tlMix(a.m1, a.m2, hB, 0) : t < 0.8 ? tlMix(a.m1, a.m2, lB, 0) : tlMix(a.m1, a.m2, gB, 1)); }
+  const fk = 'b' + NEW + [hB, lB, gB].join(); if (TLK.f !== fk) { TLK.f = fk; tlGrass(a => !a.b ? (NEW ? a.m2 : a.m1) : a.hide ? tlMix(a.m1, a.m2, hB, 0) : t < 0.8 ? tlMix(a.m1, a.m2, lB, 0) : tlMix(a.m1, a.m2, gB, 1)); }
   OLDBK.visible = true; const ko = sstep(0.02, 0.08, t); for (const o of TLBOLD) o.m.geometry.setDrawRange(0, tlCnt(o.T, ko >= 1 ? -1 : 1 - ko) * 3);
   for (const o of TLBSOL) o.m.geometry.setDrawRange(0, tlCnt(o.T, t) * 3);
 }
@@ -1683,7 +1686,7 @@ function tlFrame(dt) {
 function tlPlay(d) { TL.dir = d; const b = $('#tlPlay'); b.setAttribute('aria-pressed', String(d > 0)); b.innerHTML = d > 0 ? '&#10074;&#10074; Pause' : TL.t >= 1 ? 'Again &#9654;' : 'Construct &#9654;'; }
 function tlOpen(p) {
   if (car) getOut(true); tlPrep(); listOpen(false); const P = PROJ[p];
-  visitedNew = true; setMode(true); TL.p = p; TL.dur = P.dur; TL.c = P.c; TL.on = true; TL.t = 0; TL.last = -1; TLK.g = TLK.f = null; document.body.classList.add('tl'); $('#tl').hidden = false; $('#plan').hidden = true;
+  TL.prev = [NEW, BACKON]; setProj(p === 'sauna' || NEW, p === 'back' || BACKON); TL.p = p; TL.dur = P.dur; TL.c = P.c; TL.on = true; TL.t = 0; TL.last = -1; TLK.g = TLK.f = null; document.body.classList.add('tl'); $('#tl').hidden = false;
   for (const b of [boar, ...PIGS]) { b.onBB = false; if (inZone(b.x, b.z) || b.lv) { b.lv = 0; b.x = 26.2 + (b === boar ? 0 : 1.2); b.z = 23.5; } }
   cam.yaw = P.yaw; cam.pitch = P.pitch; cam.tDist = P.dist; tlApply(0); setTimeout(() => { if (TL.on && TL.t === 0 && !TL.dir) tlPlay(1); }, 900);
 }
@@ -1691,11 +1694,12 @@ function tlClose() {
   const keep = TL.t > 0.5; tlPlay(0); TL.on = false; TLF = TLG = TLFB = TLGB = 1;
   for (const o of [...TLSOL, ...TLOLD, ...TLOB, ...TLBSOL, ...TLBOLD]) o.m.geometry.setDrawRange(0, Infinity); TLPIT.visible = TLBASIN.visible = TLDIG.visible = TLFILL.visible = false; BGRAV.visible = true; if (TLPOND) { TLPOND.visible = true; TLPOND.position.y = 0; } for (const o of TLLATE) o.visible = true; if (REEDS.mesh) REEDS.mesh.count = REEDS.length;
   const S = STY[SI]; sun.intensity = S.sunI; skyMat.uniforms.sunDir.value.set(...S.sun).normalize();
-  setMode(keep); document.body.classList.remove('tl'); $('#tl').hidden = true; $('#plan').hidden = false; cam.tDist = 15; cam.pitch = 0.3;
+  const sp = keep ? [NEW, BACKON] : TL.prev; setProj(sp[0], sp[1]); document.body.classList.remove('tl'); $('#tl').hidden = true; listOpen(true); cam.tDist = 15; cam.pitch = 0.3;
 }
 function listOpen(on) { $('#projList').hidden = !on; $('#bProj').setAttribute('aria-expanded', String(on)); }
 $('#bProj').onclick = () => listOpen($('#projList').hidden);
 document.querySelectorAll('#projList [data-p]').forEach(b => b.onclick = () => tlOpen(b.dataset.p));
+document.querySelectorAll('#projList [data-on]').forEach(b => b.onclick = () => setProj(b.dataset.on === 'sauna' ? !NEW : NEW, b.dataset.on === 'back' ? !BACKON : BACKON));
 $('#tlPlay').onclick = () => { if (TL.dir > 0) return tlPlay(0); if (TL.t >= 1) TL.t = 0; tlPlay(1); };
 $('#tlBar').oninput = e => { tlPlay(0); TL.t = +e.target.value / 1000; };
 $('#tlX').onclick = tlClose;
@@ -1756,7 +1760,7 @@ function frame(now) {
   fpsN++; fpsT += dt; if (fpsT > 1.2) { const fps = fpsN / fpsT; fpsN = 0; fpsT = 0; if (time > 4) { if (fps < 26 && scale > 0.5) { scale *= 0.86; resize(); } else if (fps > 52 && scale < 1) { scale = Math.min(1, scale * 1.1); resize(); } } }
 }
 const hp = location.hash.slice(1).split('-'), hs = ['ink', 'soft', 'painted'].indexOf(hp[0]);
-applyStyle(hs < 0 ? 0 : hs); if (hp[1] === 'new') setMode(true); resize(); moveClouds(0); moveSmoke(0);
+applyStyle(hs < 0 ? 0 : hs); if (hp[1]) setProj(hp[1] === 'new' || hp[1] === 'sauna', hp[1] === 'new' || hp[1] === 'back'); resize(); moveClouds(0); moveSmoke(0);
 $('#load').remove(); requestAnimationFrame(frame);
 </script>
 </body>
