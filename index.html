@@ -715,7 +715,7 @@ const OLDBK = new THREE.Group(), BOLD = new Builder(); world.add(OLDBK); lowWall
   for (const [p, sd] of [[S[0], -1], [S[S.length - 1], 1]]) (old(p) ? BOLD : B).poly('stone', [pt(p, 0, p.y0), pt(p, T, p.y0), pt(p, T, p.y1), pt(p, 0.04, p.y1)], { n: [p.oz * sd, 0, -p.ox * sd] });
   const b = S.findIndex(q => q.seg === 1), p = S[b - 1], q = S[b]; B.poly('stone', [pt(p, T, p.y0), pt(q, T, q.y0), pt(q, T, q.y1), pt(p, T, p.y1)], { n: [0, 0, -1] }); B.poly('stone', [pt(p, 0.04, p.y1), pt(p, T, p.y1), pt(q, T, q.y1)], { n: [0, 1, 0] }); strip(p, q);
   // the ground carried up to the back of the wall, in the ground's own painted map
-  for (const [Q, par] of [[GQ, world], [GQO, OLDBK]]) { const pos = [], uv = [], idx = []; Q.forEach((v, k) => { pos.push(...v); uv.push((v[0] - TX0) / (TX1 - TX0), (v[2] - TZ0) / (TZ1 - TZ0)); });
+  for (const [Q, par] of [[GQ, world], [GQO, OLDBK]]) { if (!Q.length) continue; const pos = [], uv = [], idx = []; Q.forEach((v, k) => { pos.push(...v); uv.push((v[0] - TX0) / (TX1 - TX0), (v[2] - TZ0) / (TZ1 - TZ0)); });
     for (let k = 0; k < Q.length; k += 4) { const a = Q[k], b1 = Q[k + 1], c = Q[k + 3], up = (b1[2] - a[2]) * (c[0] - a[0]) - (b1[0] - a[0]) * (c[2] - a[2]) > 0; up ? idx.push(k, k + 1, k + 2, k, k + 2, k + 3) : idx.push(k, k + 2, k + 1, k, k + 3, k + 2); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
     par.add(reg(new THREE.Mesh(g, groundMat), { cast: false, id: 1 })); } }
@@ -1195,7 +1195,7 @@ const byNorth = (x, z) => x >= 7.2 - 1e-6 && x <= 14.5 + 1e-6 && z >= 6.0 - 1e-6
 const nfl = x => -1.2 * sstep(7.7, 8.7, x) * (1 - sstep(14.3, 14.9, x));
 for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = TX0 + i * DX, z = TZ0 + j * DX, k = j * NX + i; if (!inR(BZONE, x, z)) continue; if (byFloor(x, z)) TH2[k] = x < 1.0 || nwOut(x, z) > 0 ? BY.yf : Math.min(TH2[k], 0); else if (byNorth(x, z)) TH2[k] = nfl(x); }
 const BBY0 = BK.sill, BBY1 = Math.max(BK.sill, h2At(BY.ex - 0.3, (BY.bz0 + BY.bz1) / 2));
-const bbY = (x, z) => x < BY.ex ? Math.max(BBY1, h2At(x, z)) : BBY1 + (BBY0 - BBY1) * clamp((x - BY.ex) / (BK.x - BY.ex), 0, 1);
+const bbY = (x, z = (BY.bz0 + BY.bz1) / 2) => x < BY.ex ? Math.max(BBY1, h2At(x, z)) : BBY1 + (BBY0 - BBY1) * clamp((x - BY.ex) / (BK.x - BY.ex), 0, 1);
 const BACKG = new THREE.Group(); BACKG.visible = false; world.add(BACKG); const BSTRIP = [];
 const yardSide = (x, z) => h2At(x, z);
 const B3 = new Builder();
@@ -1229,7 +1229,7 @@ const BWALL = [[[14.52, 7.1], [14.52, 6.02], [-1, 0]], [[14.52, 6.02], [7.204, 6
       s += sl; } } }
 // the bridge: two beams from stone corbels under the attic door to the seat in the wall, a plank deck, posts and a handrail on both sides
 { const m = new THREE.Matrix4(), f = new THREE.Vector3(), u = new THREE.Vector3(), sd = new THREE.Vector3();
-  const beam = (key, a, b, w, h) => { f.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const len = f.length(); f.normalize(); u.set(0, 1, 0).addScaledVector(f, -f.y).normalize(); sd.crossVectors(u, f);
+  const beam = (key, a, b, w, h) => { f.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const len = f.length(); f.normalize(); if (Math.abs(f.y) > 0.9) u.set(1, 0, 0).addScaledVector(f, -f.x).normalize(); else u.set(0, 1, 0).addScaledVector(f, -f.y).normalize(); sd.crossVectors(u, f);
     m.makeBasis(sd, u, f).setPosition((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); const g = new THREE.BoxGeometry(w, h, len); B3.geo(key, g, m); g.dispose(); };
   const X0 = BK.x - 0.02, X1 = BY.ex - 0.2, BH = 0.22, DT = 0.05;
   for (const z of [BY.bz0 + 0.14, BY.bz1 - 0.14]) { beam('oldwood', [X0, bbY(X0) - DT - BH / 2, z], [X1, bbY(X1) - DT - BH / 2, z], 0.13, BH);
