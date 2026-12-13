@@ -37,7 +37,7 @@
   #tl .bar { position: static; align-items: center; border-radius: 999px; }
   #tlBar { flex: 1; min-width: 40px; accent-color: #c8452e; margin: 0 6px; }
   #tlPlay[aria-pressed="true"] { background: #c8452e; color: #fff8ea; }
-  body.tl #proj, body.tl #stick, body.tl #acts, body.tl #tools, body.tl #hint { display: none !important; }
+  body.tl #proj, body.tl #stick, body.tl #look, body.tl #acts, body.tl #tools, body.tl #hint { display: none !important; }
   @media (max-width: 520px) { #tlCap b { font-size: 15px; } #tl button { padding: 11px 11px; } }
   #hint { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); font-size: 12.5px; background: rgba(255, 251, 242, .74); padding: 6px 12px; border-radius: 999px; white-space: nowrap; transition: opacity .8s; pointer-events: none; }
   #hint.off { opacity: 0; }
@@ -72,7 +72,7 @@
 </div>
 <div id="plan" class="bar" role="group" aria-label="Plan"><button data-m="0" aria-pressed="true">Today</button><button data-m="1" aria-pressed="false" title="New design: sauna vault, swimming pond, waterfall, footbridge">New</button></div>
 <div id="proj" class="bar"><button id="bProj" aria-expanded="false" aria-controls="projList">Projects</button></div>
-<div id="projList" hidden><h2>Projects</h2><button data-p="sauna"><b>Sauna, vaulted cellar &amp; pond</b><span>The outbuilding comes down, two stone barrel vaults are built in the pit, earth goes over them, the outbuilding goes back up, then the pond. Plays as a timelapse.</span></button></div>
+<div id="projList" hidden><h2>Projects</h2><button data-p="back"><b>Dig out round the house, dry-stone wall &amp; bridge</b><span>From the road, round the back of the house and along the north side, the slope is dug down to the ground floor; a new dry-stone wall holds the bank and a timber bridge leads from the attic door to the top of the wall. Plays as a timelapse.</span></button><button data-p="sauna"><b>Sauna, vaulted cellar &amp; pond</b><span>The outbuilding comes down, two stone barrel vaults are built in the pit, earth goes over them, the outbuilding goes back up, then the pond. Plays as a timelapse.</span></button></div>
 <div id="tl" hidden><div id="tlCap"><b id="tlPh">Today</b><span id="tlWk"></span></div>
   <div class="bar"><input id="tlBar" type="range" min="0" max="1000" value="0" aria-label="Build progress"><button id="tlPlay" aria-pressed="false">Construct &#9654;</button><button id="tlX" aria-label="Close timelapse">&#10005;</button></div></div>
 <div id="tools" class="bar"><button id="bRun" aria-pressed="false">Run</button><button id="bZoom">Zoom out</button></div>
@@ -85,7 +85,7 @@
 <script type="module">
 import * as THREE from 'three';
 const $ = s => document.querySelector(s);
-var TLF = 1, TLG = 1;            // timelapse: how far the clearing (TLF) and the new ground (TLG) have got; 1 outside the timelapse
+var TLF = 1, TLG = 1, TLFB = 1, TLGB = 1, BBON = false;            // timelapse: how far the clearing (TLF) and the new ground (TLG) have got; 1 outside the timelapse
 const D = await (await fetch('data.json')).json();
 
 // ------------------------------------------------------------------ helpers
@@ -697,28 +697,30 @@ const WALLP = [...OUTL.slice(-23, -6).map(q => [Math.min(q[0], TX1 - 0.7), q[1]]
     for (const sd of [-1, 1]) for (let r = 0; r < 3; r++) { if (hs(10 + r + sd * 4) < 0.42) continue; const t = (r + 0.25 + 0.5 * hs(20 + r)) / 3.2, w = W0 + (W1 - W0) * t;
       stoneAt(KEYS[(hs(30 + r + sd) * 4.99) | 0], p.x + p.nx * (w + 0.01) * sd, p.g - 0.05 + (p.h + 0.05) * t, p.z + p.nz * (w + 0.01) * sd, 0.1, 0.06 + 0.08 * hs(40 + r), 0.22 + 0.3 * hs(50 + r), p.a, 0, 0); } }); }
 // low dry-stone retaining walls round the back of the house (the user's photo and words): along the trench behind the gable and round its north-west corner; and at the bank's south end behind the oven
-function lowWall(path) { const m = new THREE.Matrix4(), q4 = new THREE.Quaternion(), eu = new THREE.Euler(), KEYS = ['slab', 'stone', 'slate', 'stone', 'rock'];
+function lowWall(path, W = B) { const m = new THREE.Matrix4(), q4 = new THREE.Quaternion(), eu = new THREE.Euler(), KEYS = ['slab', 'stone', 'slate', 'stone', 'rock'];
   let c = 0; for (let k = 0; k < path.length - 1; k++) { const a = path[k], b = path[k + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(len / 0.44)), yaw = Math.atan2(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / len, nz = -(b[0] - a[0]) / len;
     for (let i = 0; i < n + (k === path.length - 2 ? 1 : 0); i++, c++) { const t = i / n, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t, g = [hAt(x - nx * 0.5, z - nz * 0.5), hAt(x + nx * 0.5, z + nz * 0.5), hAt(x, z)], lo = Math.min(...g) - 0.12, hi = Math.max(...g) + 0.1, rows = Math.max(2, Math.ceil((hi - lo) / 0.14));
       for (let r = 0; r < rows; r++) { const hs = q => vnoise(c * 0.77 + q * 13.1 + r * 5.3, q * 3.7 + c * 0.31), hh = (hi - lo) / rows, top = r === rows - 1; eu.set((hs(7) - 0.5) * 0.12, yaw + (hs(6) - 0.5) * 0.35, (hs(8) - 0.5) * 0.12, 'YXZ');
-        const geo = new THREE.BoxGeometry(0.24 + 0.1 * hs(3) + (top ? 0.05 : 0), hh * (0.86 + 0.2 * hs(4)), 0.36 + 0.14 * hs(5)); B.geo(top ? 'slab' : KEYS[(hs(1) * 4.99) | 0], geo, m.compose(V3(x + nx * (hs(2) - 0.5) * 0.08, lo + hh * (r + 0.5), z + nz * (hs(2) - 0.5) * 0.08), q4.setFromEuler(eu), V3(1, 1, 1))); geo.dispose(); } } } }
-lowWall([[BK.x - 1.3, 17.5], [BK.x - 1.3, BK.z0 - 0.5], [BK.x - 0.95, BK.z0 - 0.85], [BK.x - 0.1, BK.z0 - 0.85]]); lowWall([[0.3, 23.8], [-2.5, 24.15]]);
+        const geo = new THREE.BoxGeometry(0.24 + 0.1 * hs(3) + (top ? 0.05 : 0), hh * (0.86 + 0.2 * hs(4)), 0.36 + 0.14 * hs(5)); W.geo(top ? 'slab' : KEYS[(hs(1) * 4.99) | 0], geo, m.compose(V3(x + nx * (hs(2) - 0.5) * 0.08, lo + hh * (r + 0.5), z + nz * (hs(2) - 0.5) * 0.08), q4.setFromEuler(eu), V3(1, 1, 1))); geo.dispose(); } } } }
+const OLDBK = new THREE.Group(), BOLD = new Builder(); world.add(OLDBK); lowWall([[BK.x - 1.3, 17.5], [BK.x - 1.3, BK.z0 - 0.5], [BK.x - 0.95, BK.z0 - 0.85], [BK.x - 0.1, BK.z0 - 0.85]], BOLD); lowWall([[0.3, 23.8], [-2.5, 24.15]], BOLD);
 // the retaining wall on the north side (see NWP above): rubble stone, half a metre thick, as high as the bank behind it, its top following the bank down; grass behind its top
 { const S = []; for (let k = 0; k < NWP.length - 1; k++) { const a = NWP[k], b = NWP[k + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(len / 0.5), ox = (b[1] - a[1]) / len, oz = -(b[0] - a[0]) / len;
     for (let i = 0; i <= n; i++) { const t = i / n, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t, fl = hAt(x - ox * 0.45, z - oz * 0.45), bk = hAt(x + ox * 1.25, z + oz * 1.25);
       S.push({ x, z, ox, oz, y0: Math.min(fl, bk) - 0.35, y1: Math.max(bk + 0.12, fl + 0.9), yb: bk + 0.03, seg: k }); } }
-  const pt = (q, d, y) => [q.x + q.ox * d, y, q.z + q.oz * d], T = 0.5, GQ = [], strip = (p, q) => GQ.push(pt(p, T, p.y1 - 0.06), pt(q, T, q.y1 - 0.06), pt(q, 1.3, q.yb), pt(p, 1.3, p.yb));
-  for (let i = 0; i < S.length - 1; i++) { const p = S[i], q = S[i + 1]; if (p.seg !== q.seg) continue;
+  const old = q => true;          // the whole wall goes when the yard round the back is dug (project): a new one stands 1 m further out
+  const pt = (q, d, y) => [q.x + q.ox * d, y, q.z + q.oz * d], T = 0.5, GQ = [], GQO = [], strip = (p, q) => (old(p) ? GQO : GQ).push(pt(p, T, p.y1 - 0.06), pt(q, T, q.y1 - 0.06), pt(q, 1.3, q.yb), pt(p, 1.3, p.yb));
+  for (let i = 0; i < S.length - 1; i++) { const p = S[i], q = S[i + 1]; if (p.seg !== q.seg) continue; const B = old(p) ? BOLD : globalThis.__cpB;
     B.poly('stone', [pt(p, 0, p.y0), pt(q, 0, q.y0), pt(q, 0.04, q.y1), pt(p, 0.04, p.y1)], { n: [-p.ox, 0.1, -p.oz] }); B.poly('stone', [pt(p, T, p.y0), pt(q, T, q.y0), pt(q, T, q.y1), pt(p, T, p.y1)], { n: [p.ox, 0, p.oz] });
     B.poly('stone', [pt(p, 0.04, p.y1), pt(q, 0.04, q.y1), pt(q, T, q.y1), pt(p, T, p.y1)], { n: [0, 1, 0] });
     strip(p, q); }
-  for (const [p, sd] of [[S[0], -1], [S[S.length - 1], 1]]) B.poly('stone', [pt(p, 0, p.y0), pt(p, T, p.y0), pt(p, T, p.y1), pt(p, 0.04, p.y1)], { n: [p.oz * sd, 0, -p.ox * sd] });
+  for (const [p, sd] of [[S[0], -1], [S[S.length - 1], 1]]) (old(p) ? BOLD : B).poly('stone', [pt(p, 0, p.y0), pt(p, T, p.y0), pt(p, T, p.y1), pt(p, 0.04, p.y1)], { n: [p.oz * sd, 0, -p.ox * sd] });
   const b = S.findIndex(q => q.seg === 1), p = S[b - 1], q = S[b]; B.poly('stone', [pt(p, T, p.y0), pt(q, T, q.y0), pt(q, T, q.y1), pt(p, T, p.y1)], { n: [0, 0, -1] }); B.poly('stone', [pt(p, 0.04, p.y1), pt(p, T, p.y1), pt(q, T, q.y1)], { n: [0, 1, 0] }); strip(p, q);
   // the ground carried up to the back of the wall, in the ground's own painted map
-  const pos = [], uv = [], idx = []; GQ.forEach((v, k) => { pos.push(...v); uv.push((v[0] - TX0) / (TX1 - TX0), (v[2] - TZ0) / (TZ1 - TZ0)); });
-  for (let k = 0; k < GQ.length; k += 4) { const a = GQ[k], b1 = GQ[k + 1], c = GQ[k + 3], up = (b1[2] - a[2]) * (c[0] - a[0]) - (b1[0] - a[0]) * (c[2] - a[2]) > 0; up ? idx.push(k, k + 1, k + 2, k, k + 2, k + 3) : idx.push(k, k + 2, k + 1, k, k + 3, k + 2); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-  world.add(reg(new THREE.Mesh(g, groundMat), { cast: false, id: 1 })); }
+  for (const [Q, par] of [[GQ, world], [GQO, OLDBK]]) { const pos = [], uv = [], idx = []; Q.forEach((v, k) => { pos.push(...v); uv.push((v[0] - TX0) / (TX1 - TX0), (v[2] - TZ0) / (TZ1 - TZ0)); });
+    for (let k = 0; k < Q.length; k += 4) { const a = Q[k], b1 = Q[k + 1], c = Q[k + 3], up = (b1[2] - a[2]) * (c[0] - a[0]) - (b1[0] - a[0]) * (c[2] - a[2]) > 0; up ? idx.push(k, k + 1, k + 2, k, k + 2, k + 3) : idx.push(k, k + 2, k + 1, k, k + 3, k + 2); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    par.add(reg(new THREE.Mesh(g, groundMat), { cast: false, id: 1 })); } }
+BOLD.build(OLDBK);
 const wallDist = (x, z) => Math.min(segDist(WALLP, x, z), segDist(NWP, x, z) + 0.1);
 // ------------------------------------------------------------------ timber carport west of the house (aerial photo): posts, tie beams, rafters, a tarp over it; open to the yard side, nothing parked inside
 { const [x0, x1, z0, z1] = CPORT, g = CPG, yW = g + 2.2, yE = g + 2.65, yr = x => yW + (yE - yW) * (x - x0) / (x1 - x0), NF = 5;
@@ -761,7 +763,7 @@ const foliage = new THREE.InstancedMesh(blobGeo, M('white'), FOL.length); reg(fo
 const flowers = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), M('white3'), FLOW.length); reg(flowers, { outline: false, cast: false }); world.add(flowers);
 { const m = new THREE.Matrix4(), q = new THREE.Quaternion(); FLOW.forEach((f, i) => { m.compose(V3(f.x, f.y, f.z), q, V3(f.s, f.s * 0.8, f.s)); flowers.setMatrixAt(i, m); }); }
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = V3(), _sc = V3(), _c = new THREE.Color();
-function swayFoliage(t) { const nw = typeof NEW !== 'undefined' && NEW; for (let i = 0; i < FOL.length; i++) { const f = FOL[i], w = f.sway * 0.28, ph = f.x * 0.21 + f.z * 0.17; const hk = nw && f.hidNew ? TLF : 0; if (hk >= 0.999) { foliage.setMatrixAt(i, _m.makeScale(0, 0, 0)); continue; } _p.set(f.x + (Math.sin(t * 0.9 + ph) + 0.4 * Math.sin(t * 2.3 + ph * 1.7)) * w, f.y + (nw && f.dyNew || 0) * TLG, f.z + Math.cos(t * 0.7 + ph) * w * 0.6); _e.set(0, f.rot, Math.sin(t * 1.1 + ph) * 0.05 * f.sway); _q.setFromEuler(_e); _sc.set(f.sx, f.sy, f.sz).multiplyScalar(1 - hk); _m.compose(_p, _q, _sc); foliage.setMatrixAt(i, _m); } foliage.instanceMatrix.needsUpdate = true; }
+function swayFoliage(t) { const nw = typeof NEW !== 'undefined' && NEW; for (let i = 0; i < FOL.length; i++) { const f = FOL[i], w = f.sway * 0.28, ph = f.x * 0.21 + f.z * 0.17; const hk = nw && f.hidNew ? (f.bk ? TLFB : TLF) : 0; if (hk >= 0.999) { foliage.setMatrixAt(i, _m.makeScale(0, 0, 0)); continue; } _p.set(f.x + (Math.sin(t * 0.9 + ph) + 0.4 * Math.sin(t * 2.3 + ph * 1.7)) * w, f.y + (nw && f.dyNew || 0) * (f.bk ? TLGB : TLG), f.z + Math.cos(t * 0.7 + ph) * w * 0.6); _e.set(0, f.rot, Math.sin(t * 1.1 + ph) * 0.05 * f.sway); _q.setFromEuler(_e); _sc.set(f.sx, f.sy, f.sz).multiplyScalar(1 - hk); _m.compose(_p, _q, _sc); foliage.setMatrixAt(i, _m); } foliage.instanceMatrix.needsUpdate = true; }
 swayFoliage(0);
 
 // ------------------------------------------------------------------ grass
@@ -888,7 +890,12 @@ function leatAt(s) { let i = 1; while (i < LEAT.length - 1 && LEATS[i] < s) i++;
 function rillNear(x, z) { let best = 1e9, bs = 0; for (let i = OPEN; i < LEAT.length - 1; i++) { const a = LEAT[i], b = LEAT[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1), d = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); if (d < best) { best = d; bs = LEATS[i] + t * (LEATS[i + 1] - LEATS[i]); } } return [best, leatH(bs)]; }
 const OVER = [[37.1, 15.6], [39.8, 14.9], [42.2, 14.1], [44.2, 13.3]], INTAKE = [-0.45, -23.15];
 { const n = riverNear(44.2, 13.3); if (n) { const m = [(44.2 + n.x) / 2, (13.3 + n.z) / 2]; OVER.push(m, [n.x, n.z]); } }
-const newHide = (x, z) => pondD(x, z) < 0.35 || inR([26.3, 29.4, 10.3, 19.4], x, z) || inR([17.6, 23.4, 10.6, 19.1], x, z) || inR([29.2, 37.7, 12.05, 13.35], x, z) || inR(FACE, x, z) || rillNear(x, z)[0] < 0.5 || segDist(OVER, x, z) < 0.35 || Math.hypot(x - INTAKE[0], z - INTAKE[1]) < 1.1;
+// behind the house (project): the dug yard and its wall, cleared; and the whole area that changes. The yard runs from the road round the back to the north retaining wall,
+// which loses its first metres at the house corner (NWC) where the yard joins the yard north of the wing
+// (the user's sketch): from the road down the back of the storage and the wing, round the corner and along the outside of the north wall to its far end; that old wall goes, the new one stands 1 m further out
+const BZONE = [-4.6, 15.6, 4.0, 27.2], dDiag = (x, z) => (x - 0.243) * 0.6565 + (z - 12.076) * 0.7545;      // signed distance from the new wall's diagonal face, + towards the house
+const byHide = (x, z) => z < 26.15 && x > -3.2 && ((x < 7.25 && dDiag(x, z) > -0.85 && (x < 1.0 || nwOut(x, z) > -0.6)) || (x >= 7.2 && x < 14.6 && z > 5.4 && z < 7.6));
+const newHide = (x, z) => byHide(x, z) || pondD(x, z) < 0.35 || inR([26.3, 29.4, 10.3, 19.4], x, z) || inR([17.6, 23.4, 10.6, 19.1], x, z) || inR([29.2, 37.7, 12.05, 13.35], x, z) || inR(FACE, x, z) || rillNear(x, z)[0] < 0.5 || segDist(OVER, x, z) < 0.35 || Math.hypot(x - INTAKE[0], z - INTAKE[1]) < 1.1;
 
 // new ground: pond basin, banks at the water, sunken platform in front of the vault, grass mound over the vault, trench for the rill
 const TH2 = TH.slice();
@@ -1180,13 +1187,73 @@ function recolorNew(si) {
   pondMat.uniforms.uCol.value.set(PAL.water[si]); pondMat.uniforms.uDeep.value.set(PAL.pondDeep[si]); pondMat.uniforms.uFlat.value = si === 0 ? 1 : 0;
   const a = new THREE.Color(PAL.g2[si]), b = new THREE.Color(PAL.g3[si]); REEDS.forEach(([x, z], i) => REEDS.mesh.setColorAt(i, _c.copy(a).lerp(b, hv(x, z, 15) * 0.6))); REEDS.mesh.instanceColor.needsUpdate = true; }
 
+// ------------------------------------------------------------------ project: dig out behind the house, a dry-stone wall holds the bank, a timber bridge from the attic door to the top of the wall
+// the yard behind the west wing's gable is dug down to the ground floor (level 0); the wall stands on three sides, its face leaning back into the bank; the bridge starts at the attic door's sill
+const BY = { wx: -2.45, z0: 10.52, z1: 25.52, yf: -0.03, ex: -3.05, bz0: 15.5, bz1: 16.6 };
+const BBR = [-3.35, BK.x, BY.bz0, BY.bz1];
+const byFloor = (x, z) => x >= -2.5 - 1e-6 && z <= 25.5 + 1e-6 && x <= 7.2 + 1e-6 && dDiag(x, z) >= -0.75 && x <= (z < 13 ? 7.2 : z <= 19.2 ? 1.5 : 0.5) + 1e-6;     // grid points dug down to the yard floor
+const byNorth = (x, z) => x >= 7.2 - 1e-6 && x <= 14.5 + 1e-6 && z >= 6.0 - 1e-6 && z < 7.0;      // the strip outside the old straight wall, down to the sunk passage
+const nfl = x => -1.2 * sstep(7.7, 8.7, x) * (1 - sstep(14.3, 14.9, x));
+for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = TX0 + i * DX, z = TZ0 + j * DX, k = j * NX + i; if (!inR(BZONE, x, z)) continue; if (byFloor(x, z)) TH2[k] = x < 1.0 || nwOut(x, z) > 0 ? BY.yf : Math.min(TH2[k], 0); else if (byNorth(x, z)) TH2[k] = nfl(x); }
+const BBY0 = BK.sill, BBY1 = Math.max(BK.sill, h2At(BY.ex - 0.3, (BY.bz0 + BY.bz1) / 2));
+const bbY = (x, z) => x < BY.ex ? Math.max(BBY1, h2At(x, z)) : BBY1 + (BBY0 - BBY1) * clamp((x - BY.ex) / (BK.x - BY.ex), 0, 1);
+const BACKG = new THREE.Group(); BACKG.visible = false; world.add(BACKG); const BSTRIP = [];
+const yardSide = (x, z) => h2At(x, z);
+const B3 = new Builder();
+// the wall: three runs, each [start, end, normal towards the yard]; rows of flat stones in a running bond, capped with slabs; under the bridge its top is a seat for the beams
+const BWALL = [[[14.52, 7.1], [14.52, 6.02], [-1, 0]], [[14.52, 6.02], [7.204, 6.02], [0, 1]], [[7.204, 6.02], [BY.wx, 14.42], [0.6565, 0.7545]], [[BY.wx, 14.42], [BY.wx, BY.z1], [1, 0]], [[BY.wx, BY.z1], [-0.3, BY.z1], [0, -1]]];
+{ const m = new THREE.Matrix4(), q4 = new THREE.Quaternion(), eu = new THREE.Euler(), KEYS = ['stone', 'slab', 'stone', 'slate', 'rock', 'stone'], BAT = 0.1, Y0 = BY.yf - 0.12;
+  let c = 0;
+  for (const [a, b, n] of BWALL) { const len = Math.hypot(b[0] - a[0], b[1] - a[1]), tx = (b[0] - a[0]) / len, tz = (b[1] - a[1]) / len, yaw = Math.atan2(tx, tz);
+    const at = s => [a[0] + tx * s, a[1] + tz * s];
+    const dg = Math.abs(n[0]) > 0.1 && Math.abs(n[1]) > 0.1, bd = dg ? 1.75 : 0.55;
+    const top = s => { const [x, z] = at(s); if (n[0] === 1 && z > BY.bz0 - 0.15 && z < BY.bz1 + 0.15) return BBY1 - 0.32; return Math.max(h2At(x - n[0] * (bd + 0.25), z - n[1] * (bd + 0.25)), h2At(x - n[0] * bd, z - n[1] * bd), (yardSide(x + n[0] * 0.4, z + n[1] * 0.4)) + 0.3) + 0.06; };
+    if (dg) { const NQ = Math.ceil(len / 0.5);                       // the diagonal crosses the ground grid: carry the bank's ground up to the back of the wall over the dug cells
+      for (let i = 0; i < NQ; i++) { const s0 = len * i / NQ, s1 = len * (i + 1) / NQ, p = at(s0), q = at(s1), e = (pp, d, y) => [pp[0] - n[0] * d, y, pp[1] - n[1] * d];
+        BSTRIP.push(e(p, 0.5, top(s0) - 0.02), e(q, 0.5, top(s1) - 0.02), e(q, 1.8, h2At(q[0] - n[0] * 1.8, q[1] - n[1] * 1.8) + 0.03), e(p, 1.8, h2At(p[0] - n[0] * 1.8, p[1] - n[1] * 1.8) + 0.03)); } }
+    // backing behind the stones, so the joints read dark rather than see-through
+    const NS = Math.ceil(len / 0.25);
+    for (let i = 0; i < NS; i++) { const s0 = len * i / NS, s1 = len * (i + 1) / NS, p = at(s0), q = at(s1), y0 = top(s0), y1 = top(s1), o = -0.1;
+      B3.poly('dark', [[p[0] + n[0] * o, Y0, p[1] + n[1] * o], [q[0] + n[0] * o, Y0, q[1] + n[1] * o], [q[0] + n[0] * (o - BAT * y1), y1 - 0.08, q[1] + n[1] * (o - BAT * y1)], [p[0] + n[0] * (o - BAT * y0), y0 - 0.08, p[1] + n[1] * (o - BAT * y0)]], { n: [n[0], 0, n[1]] }); }
+    let y = Y0, r = 0;
+    while (true) { const rh = 0.17 + 0.09 * hash(r * 3.1 + c, 7.7); let s = -0.2 * hash(r * 1.7, c + 2.2);
+      let any = false;
+      while (s < len) { c++; const hs = q => hash(c * 0.37 + q * 1.31, r * 0.91 + q * 0.53), sl = 0.3 + 0.32 * hs(1), sm = clamp(s + sl / 2, 0, len), tp = top(sm);
+        if (y + rh * 0.5 < tp - 0.1) { any = true; const ym = y + rh / 2, off = -BAT * ym + (hs(2) - 0.5) * 0.035, [x, z] = at(sm), L = Math.min(sl, len - s + 0.15, s + sl) - 0.025;
+          if (L > 0.12) { eu.set((hs(3) - 0.5) * 0.06, yaw + (hs(4) - 0.5) * 0.12, (hs(5) - 0.5) * 0.08, 'YXZ'); const g = new THREE.BoxGeometry(0.4, rh * (0.84 + 0.12 * hs(6)), L);
+            B3.geo(KEYS[(hs(7) * 5.99) | 0], g, m.compose(V3(x + n[0] * (off - 0.2), ym, z + n[1] * (off - 0.2)), q4.setFromEuler(eu), V3(1, 1, 1))); g.dispose(); } }
+        s += sl; }
+      y += rh; r++; if (!any || r > 30) break; }
+    // cap: flat slabs following the top
+    for (let s = 0; s < len; ) { c++; const sl = 0.42 + 0.3 * hash(c * 0.71, 3.3), sm = Math.min(len, s + sl / 2), tp = top(sm), [x, z] = at(sm), off = -BAT * tp, L = Math.min(sl, len - s) - 0.02;
+      if (L > 0.1) { eu.set(0, yaw + (hash(c, 9.1) - 0.5) * 0.08, 0, 'YXZ'); const g = new THREE.BoxGeometry(0.58, 0.1, L); B3.geo('slab', g, m.compose(V3(x + n[0] * (off - 0.22), tp - 0.04, z + n[1] * (off - 0.22)), q4.setFromEuler(eu), V3(1, 1, 1))); g.dispose(); }
+      s += sl; } } }
+// the bridge: two beams from stone corbels under the attic door to the seat in the wall, a plank deck, posts and a handrail on both sides
+{ const m = new THREE.Matrix4(), f = new THREE.Vector3(), u = new THREE.Vector3(), sd = new THREE.Vector3();
+  const beam = (key, a, b, w, h) => { f.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const len = f.length(); f.normalize(); u.set(0, 1, 0).addScaledVector(f, -f.y).normalize(); sd.crossVectors(u, f);
+    m.makeBasis(sd, u, f).setPosition((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); const g = new THREE.BoxGeometry(w, h, len); B3.geo(key, g, m); g.dispose(); };
+  const X0 = BK.x - 0.02, X1 = BY.ex - 0.2, BH = 0.22, DT = 0.05;
+  for (const z of [BY.bz0 + 0.14, BY.bz1 - 0.14]) { beam('oldwood', [X0, bbY(X0) - DT - BH / 2, z], [X1, bbY(X1) - DT - BH / 2, z], 0.13, BH);
+    B3.box('slab', BK.x - 0.28, BK.x + 0.02, BBY0 - DT - BH - 0.14, BBY0 - DT - BH, z - 0.13, z + 0.13); }
+  const N = Math.round((X0 - X1) / 0.16);
+  for (let i = 0; i < N; i++) { const a = X1 + (X0 - X1) * i / N, b = X1 + (X0 - X1) * (i + 1) / N, y = bbY((a + b) / 2); B3.box('wood', a + 0.008, b - 0.008, y - DT, y, BY.bz0 + 0.02 + 0.02 * hash(i, 1), BY.bz1 - 0.02 - 0.02 * hash(i, 2)); }
+  const posts = [BK.x - 0.12, (BK.x + BY.wx) / 2, BY.wx - 0.05, X1 + 0.06];
+  for (const z of [BY.bz0 + 0.05, BY.bz1 - 0.05]) { for (const x of posts) beam('oldwood', [x, bbY(x) - DT - BH, z], [x, bbY(x) + 0.98, z], 0.08, 0.08);
+    for (let i = 0; i < posts.length - 1; i++) { const a = posts[i], b = posts[i + 1]; beam('oldwood', [a, bbY(a) + 1.0, z], [b, bbY(b) + 1.0, z], 0.1, 0.06); beam('oldwood', [a, bbY(a) + 0.5, z], [b, bbY(b) + 0.5, z], 0.05, 0.05); } } }
+B3.build(BACKG);
+{ const pos = [], uv = [], idx = []; BSTRIP.forEach(v => { pos.push(...v); uv.push((v[0] - TX0) / (TX1 - TX0), (v[2] - TZ0) / (TZ1 - TZ0)); });
+  for (let k = 0; k < BSTRIP.length; k += 4) { const a = BSTRIP[k], b1 = BSTRIP[k + 1], c = BSTRIP[k + 3], up = (b1[2] - a[2]) * (c[0] - a[0]) - (b1[0] - a[0]) * (c[2] - a[2]) > 0; up ? idx.push(k, k + 1, k + 2, k, k + 2, k + 3) : idx.push(k, k + 2, k + 1, k, k + 3, k + 2); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  const m = reg(new THREE.Mesh(g, groundMat), { cast: false, id: 1 }); m.userData.strip = true; BACKG.add(m); }
+const backBlocked = (x, z, rad) => NEW && !(BBON && inR(BBR, x, z)) && BWALL.some(([a, b, n]) => segDist([[a[0] - n[0] * 0.3, a[1] - n[1] * 0.3], [b[0] - n[0] * 0.3, b[1] - n[1] * 0.3]], x, z) < 0.32 + rad * 0.5);
+
 // what moves when switching: ground heights, grass, flowers, bushes
 const POS1 = groundGeo.attributes.position.array.slice(), NOR1 = groundGeo.attributes.normal.array.slice();
 for (let k = 0; k < NX * NZ; k++) groundGeo.attributes.position.array[k * 3 + 1] = TH2[k];
 groundGeo.computeVertexNormals();
 const POS2 = groundGeo.attributes.position.array.slice(), NOR2 = groundGeo.attributes.normal.array.slice();
 groundGeo.attributes.position.array.set(POS1); groundGeo.attributes.normal.array.set(NOR1);
-const inZone = (x, z) => (x > 16.5 && x < 47.5 && z > 1.5 && z < 26.5) || Math.hypot(x - INTAKE[0], z - INTAKE[1]) < 1.5;
+const inZone = (x, z) => inR(BZONE, x, z) || (x > 16.5 && x < 47.5 && z > 1.5 && z < 26.5) || Math.hypot(x - INTAKE[0], z - INTAKE[1]) < 1.5;
 const GAFF = [];
 for (const im of GRASS) { const c = im.userData; for (let i = 0, n = c.pts.length / 4; i < n; i++) { const x = c.pts[i * 4], z = c.pts[i * 4 + 1]; if (!inZone(x, z)) continue;
   const m1 = new THREE.Matrix4(); im.getMatrixAt(i, m1); const hide = newHide(x, z), dy = h2At(x, z) - hAt(x, z); if (!hide && Math.abs(dy) < 0.005) continue;
@@ -1196,11 +1263,16 @@ FLOW.forEach((f, i) => { if (!inZone(f.x, f.z)) return; const m1 = new THREE.Mat
   const m2 = hide ? new THREE.Matrix4().makeScale(0, 0, 0) : m1.clone(); if (!hide) m2.elements[13] += dy; FAFF.push({ i, m1, m2 }); });
 for (const f of FOL) if (inZone(f.x, f.z)) { f.hidNew = newHide(f.x, f.z) || pondD(f.x, f.z) < 0.9; f.dyNew = h2At(f.x, f.z) - hAt(f.x, f.z); }
 for (const t of TRUNKS) t.hidNew = inZone(t[0], t[1]) && (newHide(t[0], t[1]) || pondD(t[0], t[1]) < 1.2);
+for (const f of FOL) f.bk = inR(BZONE, f.x, f.z);
+// gravel on the dug yard behind the house; it shares the ground's vertices
+const BGRAV = (() => { const pa = groundGeo.attributes.position, idx = [];
+  for (let j = 0; j < NZ - 1; j++) for (let i = 0; i < NX - 1; i++) { const a = j * NX + i, b = a + 1, c = a + NX, d = c + 1, x0 = TX0 + i * DX, z0 = TZ0 + j * DX; if (byFloor(x0, z0) && byFloor(x0 + DX, z0 + DX) && x0 + DX <= 1.0 + 1e-6) idx.push(a, c, b, b, c, d); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', pa); g.setAttribute('normal', groundGeo.attributes.normal); g.setIndex(idx); const m = reg(new THREE.Mesh(g, M('dirt')), { cast: false }); m.position.y = 0.03; m.frustumCulled = false; BACKG.add(m); return m; })();
 
 // walking in the new design: swim in the pond, cross the deck and the footbridge, never through the vault wall or the rill
-function raisedAt(x, z) { if (inR(BRIDGE, x, z)) return bridgeY(x); if (inR(DECKR, x, z)) return DECKY; return null; }
-function surf(x, z, b) { if (!NEW) return [wadeAt(x, z), 0]; if (b && b.lv) return [b.lv === 1 ? RLX.y : b.lv === 2 ? VF : VF + clamp(b.st, 0, 1) * (RLX.y - VF), 3]; const r = raisedAt(x, z); if (r !== null) return [r, 2]; const g = wadeAt(x, z); return g < WL - 0.3 && pondD(x, z) < 0.3 ? [WL, 1] : [g, 0]; }
-function newBlocked(x, z, rad) { return (rdist(x, z, FACE) < rad * 0.6 && !(z > VDOOR[0] + 0.08 && z < VDOOR[1] - 0.08 && hAt(x, z) < -3)) || (rdist(x, z, OBR) < rad && !(x < OBR[0] + 0.3 && z > WDOOR[0] + 0.1 && z < WDOOR[1] - 0.1))
+function raisedAt(x, z, b) { if ((b ? b.onBB : BBON) && inR(BBR, x, z)) return bbY(x, z); if (inR(BRIDGE, x, z)) return bridgeY(x); if (inR(DECKR, x, z)) return DECKY; return null; }
+function surf(x, z, b) { if (!NEW) return [wadeAt(x, z), 0]; if (b && b.lv) return [b.lv === 1 ? RLX.y : b.lv === 2 ? VF : VF + clamp(b.st, 0, 1) * (RLX.y - VF), 3]; const r = raisedAt(x, z, b); if (r !== null) return [r, 2]; const g = wadeAt(x, z); return g < WL - 0.3 && pondD(x, z) < 0.3 ? [WL, 1] : [g, 0]; }
+function newBlocked(x, z, rad) { if (backBlocked(x, z, rad)) return true; return (rdist(x, z, FACE) < rad * 0.6 && !(z > VDOOR[0] + 0.08 && z < VDOOR[1] - 0.08 && hAt(x, z) < -3)) || (rdist(x, z, OBR) < rad && !(x < OBR[0] + 0.3 && z > WDOOR[0] + 0.1 && z < WDOOR[1] - 0.1))
   || rillNear(x, z)[0] < 0.32 + rad * 0.4 || Math.hypot(x - STOVE[0], z - STOVE[1]) < 0.15 + rad * 0.5 || Math.hypot(x - INTAKE[0], z - INTAKE[1]) < 0.9 + rad * 0.5; }
 // walking into, inside and out of the relax room, the vaults and the spiral stair (new design). b.lv: 0 outside, 1 relax room, 2 vaults, 3 on the stair (b.st 0 bottom .. 1 top)
 function obMove(b, nx, nz, rad) {
@@ -1238,7 +1310,7 @@ function stepOK(ox, oz, nx, nz) { if (!NEW || (inR([28.9, 29.8, 15.0, 15.9], ox,
 function setMode(on) {
   if (car) getOut(true);
   for (const b of [boar, ...PIGS]) { if (b.lv) { b.x = 16.9; b.z = 15.9; } b.lv = 0; }     // anyone indoors steps out by the west door
-  NEW = on; HA = on ? TH2 : TH; NEWG.visible = on; OLDG.visible = !on; GCUT.value = on ? 1 : 0; SOLIDS[3] = on ? [1e6, 1e6, 1e6, 1e6] : OBENV;
+  NEW = on; HA = on ? TH2 : TH; NEWG.visible = on; OLDG.visible = !on; BACKG.visible = on; OLDBK.visible = !on; for (const b of [boar, ...PIGS]) b.onBB = false; BBON = false; GCUT.value = on ? 1 : 0; SOLIDS[3] = on ? [1e6, 1e6, 1e6, 1e6] : OBENV;
   for (const c of CARS) { if (carHits(c, c.x, c.z, c.yaw) > 2) [c.x, c.z, c.yaw] = c.home; placeCar(c); }
   const pa = groundGeo.attributes.position, na = groundGeo.attributes.normal; pa.array.set(on ? POS2 : POS1); na.array.set(on ? NOR2 : NOR1); pa.needsUpdate = na.needsUpdate = true;
   const touched = new Set(); for (const a of GAFF) { a.im.setMatrixAt(a.i, on ? a.m2 : a.m1); touched.add(a.im); } touched.forEach(im => im.instanceMatrix.needsUpdate = true);
@@ -1363,7 +1435,7 @@ function poseBoar(b, t, dt) {
   if (kind === 1) { b.root.position.set(b.x, WL - 0.5 * b.scale + Math.sin(t * 2.2 + b.scale * 7) * 0.025, b.z); b.root.rotation.set(-0.12, b.yaw, 0, 'YXZ'); b.head.rotation.x = -0.25; return; }
   b.root.position.set(b.x, g, b.z); b.root.rotation.set(kind === 2 ? 0 : Math.atan2(sl, 2 * f) * (1 - b.roll), b.yaw, 0, 'YXZ'); }
 function walkable(x, z, rad) { if (!inPoly(x, z) || x > TX1 - 6 || z > TZ1 - 6 || x < TX0 + 6 || z < TZ0 + 6) return false; for (const r of SOLIDS) if (rdist(x, z, r) < rad) return false; for (const t of TRUNKS) if (!t.hid && Math.hypot(x - t[0], z - t[1]) < t[2] + rad * 0.5) return false; if (NEW && newBlocked(x, z, rad)) return false; for (const c of CARS) if (carDist(c, x, z) < rad * 0.8) return false; return true; }
-function moveTo(b, nx, nz, rad) { if (NEW && obMove(b, nx, nz, rad)) return; const ok = (x, z) => walkable(x, z, rad) && stepOK(b.x, b.z, x, z); if (ok(nx, nz)) { b.x = nx; b.z = nz; } else if (ok(nx, b.z)) b.x = nx; else if (ok(b.x, nz)) b.z = nz; }
+function moveTo(b, nx, nz, rad) { if (NEW && obMove(b, nx, nz, rad)) return; BBON = NEW && (!!b.onBB || hAt(b.x, b.z) > 1.3); const ok = (x, z) => walkable(x, z, rad) && stepOK(b.x, b.z, x, z); if (ok(nx, nz)) { b.x = nx; b.z = nz; } else if (ok(nx, b.z)) b.x = nx; else if (ok(b.x, nz)) b.z = nz; b.onBB = BBON && inR(BBR, b.x, b.z); BBON = !!boar.onBB; }
 const turnTo = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * k; };
 
 // ------------------------------------------------------------------ post process (one pass: filter, contact shade, outlines, paper)
@@ -1470,11 +1542,14 @@ mkStick($('#stick'), stickV); mkStick($('#look'), lookV);     // left: walk; rig
 
 // ------------------------------------------------------------------ projects: the build as a timelapse (test). t 0 = today, 1 = the new design finished
 // order as it would be built: outbuilding down, pit, vaults (floor, walls, arches), earth over them, outbuilding up again, pond dug, pond walls and timberwork, water in, windows last
-const TL = { on: false, t: 0, dir: 0, dur: 32, c: [28.6, -2.6, 14.8], last: -1, ready: false };
+const TL = { on: false, p: 'sauna', t: 0, dir: 0, dur: 32, c: [28.6, -2.6, 14.8], last: -1, ready: false };
 const TLPH = [[0, 'Today'], [0.002, 'Taking down the outbuilding, clearing the site'], [0.10, 'Digging the pit for the vaults'], [0.20, 'Building the vaults: floor, walls, then the arches'],
   [0.46, 'Covering the vaults with earth'], [0.56, 'Rebuilding the outbuilding'], [0.68, 'Digging the pond'], [0.76, 'Pond walls, deck, footbridge and flume'], [0.86, 'Filling the pond'],
   [0.92, 'Windows and door in the arches'], [0.97, 'Water on: waterfall and sauna stove'], [0.999, 'Finished']];
-let POSD, NORD, VREG, TLSOL = [], TLOLD = [], TLOB = [], TLPOND = null, TLLATE = [], GIMS, TLPIT, TLBASIN;
+const TLPHB = [[0, 'Today'], [0.002, 'Clearing round the back: turf, bushes, the old walls'], [0.08, 'Digging out round the back of the house'], [0.30, 'The dry-stone wall, row by row'],
+  [0.60, 'Backfilling behind the wall'], [0.66, 'Gravel in the yard'], [0.70, 'The bridge: beams, deck, posts and handrail'], [0.93, 'Grass grows back on the bank'], [0.999, 'Finished']];
+const PROJ = { sauna: { dur: 32, weeks: 32, c: [28.6, -2.6, 14.8], yaw: 1.05, pitch: 0.5, dist: 27, ph: TLPH }, back: { dur: 22, weeks: 14, c: [4.0, 0.0, 14.5], yaw: 3.0, pitch: 0.95, dist: 31, ph: TLPHB } };
+let BREG, TLBSOL = [], TLBOLD = [], TLDIG, TLFILL, POSD, NORD, VREG, TLSOL = [], TLOLD = [], TLOB = [], TLPOND = null, TLLATE = [], GIMS, TLPIT, TLBASIN;
 const tlCnt = (T, t) => { let lo = 0, hi = T.length; while (lo < hi) { const m = (lo + hi) >> 1; if (T[m] <= t) lo = m + 1; else hi = m; } return lo; };
 // reorders a merged mesh's triangles by build time; returns the sorted times
 function tlSort(mesh, key) { const g = mesh.geometry, P = g.attributes.position.array, I = g.index.array, n = I.length / 3, tri = new Array(n);
@@ -1497,12 +1572,18 @@ function tlWhen(x, y, z, key) {
     if (x > VXW && x < VXE - 0.08 && z > VWN[0] && z < VWS[1]) return 0.975; }                           // sauna, cool room, rest room, stair: not part of the show
   return 0.76 + 0.095 * n(y, -4.4, -1.0) + j;                                                              // pond walls, platform, deck, footbridge, flume, intake
 }
+function tlWhenB(x, y, z, key) { const n = (v, a, b) => clamp((v - a) / (b - a), 0, 1), j = hash(x * 1.7, z * 2.3) * 0.004;
+  if (key === 'wood' || key === 'oldwood') return 0.70 + 0.23 * n(y, BBY0 - 0.4, BBY1 + 1.05);
+  if (key === 'slab' && x > BK.x - 0.35 && y > 1) return 0.695;                       // the corbels under the attic door
+  if (key === 'dark') return 0.598;
+  return 0.30 + 0.295 * n(y, BY.yf - 0.15, 2.45) + j; }
 function tlPrep() {
   if (TL.ready) return; TL.ready = true;
   // ground while dug: the lower of today and new, and an open pit round the vaults (steep sides, never west of the outbuilding)
+  BREG = new Uint8Array(NX * NZ); for (let k = 0; k < NX * NZ; k++) BREG[k] = inR(BZONE, POS1[k * 3], POS1[k * 3 + 2]) ? 1 : 0;
   POSD = POS1.slice(); VREG = new Uint8Array(NX * NZ);
   for (let k = 0; k < NX * NZ; k++) { const x = POS1[k * 3], z = POS1[k * 3 + 2]; let y = Math.min(POS1[k * 3 + 1], POS2[k * 3 + 1]);
-    if (x > TLPITR[0] - 0.2) { const d = rdist(x, z, TLPITR); if (d < 4) y = Math.min(y, VF - 0.12 + d * 1.5); } POSD[k * 3 + 1] = y; VREG[k] = tlInV(x, z) ? 1 : 0; }
+    if (x > TLPITR[0] - 0.2) { const d = rdist(x, z, TLPITR); if (d < 4) y = Math.min(y, VF - 0.12 + d * 1.5); } if (BREG[k]) y = POS1[k * 3 + 1]; POSD[k * 3 + 1] = y; VREG[k] = tlInV(x, z) ? 1 : 0; }
   const pa = groundGeo.attributes.position, na = groundGeo.attributes.normal; pa.array.set(POSD); groundGeo.computeVertexNormals(); NORD = na.array.slice();
   // bare earth over the dug cells: the pit round the vaults (covered again later) and the pond basin (until the water is in); it shares the ground's vertices
   const ip = [], ib = [];
@@ -1510,6 +1591,11 @@ function tlPrep() {
     const dug = Math.max(...[a, b, c, d].map(k => POS1[k * 3 + 1] - POSD[k * 3 + 1])); if (dug < 0.12) continue; (VREG[a] && VREG[d] ? ip : ib).push(a, c, b, b, c, d); }
   const mk = idx => { const g = new THREE.BufferGeometry(); g.setAttribute('position', pa); g.setAttribute('normal', na); g.setIndex(idx); const m = reg(new THREE.Mesh(g, M('dirt2')), { cast: false }); m.position.y = 0.035; m.frustumCulled = false; m.visible = false; world.add(m); return m; };
   TLPIT = mk(ip); TLBASIN = mk(ib);
+  { const id = [], ifl = []; for (let j = 0; j < NZ - 1; j++) for (let i = 0; i < NX - 1; i++) { const a = j * NX + i, b = a + 1, c = a + NX, d = c + 1; if (!(BREG[a] && BREG[d])) continue; const q = [a, b, c, d].map(k => POS2[k * 3 + 1] - POS1[k * 3 + 1]);
+      if (Math.min(...q) < -0.12) id.push(a, c, b, b, c, d); else if (Math.max(...q) > 0.12) ifl.push(a, c, b, b, c, d); } TLDIG = mk(id); TLFILL = mk(ifl); }
+  // behind the house: the wall from the footing up (its dark backing once it stands), the bridge from the beams to the handrail; today's trench wall comes down from the top
+  BACKG.traverse(o => { if (!o.isMesh || o === BGRAV || !o.geometry.index) return; const key = o.material.userData.key; TLBSOL.push({ m: o, T: tlSort(o, (x, y, z) => o.userData.strip ? 0.6 : tlWhenB(x, y, z, key)) }); });
+  OLDBK.traverse(o => { if (o.isMesh && o.geometry.index) { const T = tlSort(o, (x, y) => y), lo = T[0], hi = T[T.length - 1]; TLBOLD.push({ m: o, T: T.map(v => (v - lo) / Math.max(0.01, hi - lo)) }); } });
   // the new design, piece by piece
   NEWG.traverse(o => { if (!o.isMesh) return;
     if (o.material === pondMat) { TLPOND = o; return; }
@@ -1518,7 +1604,7 @@ function tlPrep() {
   // today's floor, partition and door in the outbuilding go from the top down
   OLDG.traverse(o => { if (o.isMesh && o.geometry.index) { const T = tlSort(o, (x, y) => y), lo = T[0], hi = T[T.length - 1]; TLOLD.push({ m: o, T: T.map(v => (v - lo) / Math.max(0.01, hi - lo)) }); } });
   for (const a of [...GAFF, ...FAFF]) { const e = a.m2.elements; a.hide = e[0] === 0 && e[5] === 0 && e[10] === 0; a.v = tlInV(a.m1.elements[12], a.m1.elements[14]); }
-  GIMS = new Set(GAFF.map(a => a.im));
+  GIMS = new Set(GAFF.map(a => a.im)); for (const a of [...GAFF, ...FAFF]) a.b = inR(BZONE, a.m1.elements[12], a.m1.elements[14]);
   // the whole outbuilding (walls, windows, doors, roof) lives in the house's merged meshes: move its triangles to the end of each index, lowest first, so a draw range can take it down and put it up again
   const OBX = [17.2, 23.8, 10.2, 19.45];
   for (const m of HOUSEM) { const g = m.geometry, P = g.attributes.position.array, I = g.index.array, n = I.length / 3, keep = [], ob = [];
@@ -1531,25 +1617,30 @@ function tlPrep() {
 }
 const _tm = new THREE.Matrix4();
 function tlMix(m1, m2, sc, dyk) { const e = _tm.elements, a = m1.elements; for (let i = 0; i < 12; i++) e[i] = a[i] * sc; e[12] = a[12]; e[13] = a[13] + (m2.elements[13] - a[13]) * dyk; e[14] = a[14]; e[15] = 1; return _tm; }
-// the vault pit is dug and filled again on its own; the rest (pond, banks) moves later in one go
+// the vault pit is dug and filled again on its own; the rest (pond, banks) moves later in one go; behind the house the dig is already done in this project
 function tlGround(kdV, kvV, kP) { const pa = groundGeo.attributes.position, na = groundGeo.attributes.normal, P = pa.array, N = na.array;
   for (let k = 0, n = NX * NZ; k < n; k++) { const i = k * 3; let A, B, f;
+    if (BREG[k]) { P[i + 1] = POS2[i + 1]; N[i] = NOR2[i]; N[i + 1] = NOR2[i + 1]; N[i + 2] = NOR2[i + 2]; continue; }
     if (VREG[k]) { if (kvV > 0) { A = POSD; B = POS2; f = kvV; } else { A = POS1; B = POSD; f = kdV; } if (kvV > 0) { N[i] = NORD[i] + (NOR2[i] - NORD[i]) * f; N[i + 1] = NORD[i + 1] + (NOR2[i + 1] - NORD[i + 1]) * f; N[i + 2] = NORD[i + 2] + (NOR2[i + 2] - NORD[i + 2]) * f; } else { N[i] = NOR1[i] + (NORD[i] - NOR1[i]) * f; N[i + 1] = NOR1[i + 1] + (NORD[i + 1] - NOR1[i + 1]) * f; N[i + 2] = NOR1[i + 2] + (NORD[i + 2] - NOR1[i + 2]) * f; } }
     else { A = POS1; B = POS2; f = kP; N[i] = NOR1[i] + (NOR2[i] - NOR1[i]) * f; N[i + 1] = NOR1[i + 1] + (NOR2[i + 1] - NOR1[i + 1]) * f; N[i + 2] = NOR1[i + 2] + (NOR2[i + 2] - NOR1[i + 2]) * f; }
     P[i + 1] = A[i + 1] + (B[i + 1] - A[i + 1]) * f; }
   pa.needsUpdate = na.needsUpdate = true; }
+// behind the house: today everywhere else; there the yard is dug first, the old trench filled in after the wall is up
+function tlGroundB(kdig, kfill) { const pa = groundGeo.attributes.position, na = groundGeo.attributes.normal, P = pa.array, N = na.array;
+  for (let k = 0, n = NX * NZ; k < n; k++) { const i = k * 3, f = BREG[k] ? (POS2[i + 1] < POS1[i + 1] ? kdig : kfill) : 0;
+    P[i + 1] = POS1[i + 1] + (POS2[i + 1] - POS1[i + 1]) * f; N[i] = NOR1[i] + (NOR2[i] - NOR1[i]) * f; N[i + 1] = NOR1[i + 1] + (NOR2[i + 1] - NOR1[i + 1]) * f; N[i + 2] = NOR1[i + 2] + (NOR2[i + 2] - NOR1[i + 2]) * f; }
+  pa.needsUpdate = na.needsUpdate = true; }
 const TLK = {};
-function tlApply(t) {
+function tlGrass(mx) { for (const a of GAFF) a.im.setMatrixAt(a.i, mx(a)); GIMS.forEach(im => im.instanceMatrix.needsUpdate = true); for (const a of FAFF) flowers.setMatrixAt(a.i, mx(a)); flowers.instanceMatrix.needsUpdate = true; }
+function tlSauna(t) {
   const kc = sstep(0, 0.10, t), kdV = sstep(0.10, 0.20, t), kvV = sstep(0.46, 0.56, t), kP = sstep(0.68, 0.76, t);
-  TLF = kc; TLG = kvV; GCUT.value = t > 0.565 ? 1 : 0;
-  const gk = kdV + ',' + kvV + ',' + kP; if (TLK.g !== gk) { TLK.g = gk; tlGround(kdV, kvV, kP); }
+  TLF = kc; TLG = kvV; TLFB = TLGB = 1; GCUT.value = t > 0.565 ? 1 : 0;
+  const gk = 's' + kdV + ',' + kvV + ',' + kP; if (TLK.g !== gk) { TLK.g = gk; tlGround(kdV, kvV, kP); }
   TLPIT.visible = t > 0.102 && kvV < 0.55; TLBASIN.visible = t > 0.682 && t < 0.92;
   // grass and flowers: cleared where the works are, lifted with the turf where the ground moves, growing back on the new earth; the vault pit first, the pond later
   const hV = 1 - kc, hP = 1 - sstep(0.66, 0.70, t), lV = 1 - sstep(0.10, 0.15, t), gV = sstep(0.50, 0.60, t), lP = 1 - sstep(0.68, 0.72, t), gP = sstep(0.84, 0.92, t);
-  const fk = [hV, hP, lV, gV, lP, gP].join(); if (TLK.f !== fk) { TLK.f = fk;
-    const mx = a => a.hide ? tlMix(a.m1, a.m2, a.v ? hV : hP, 0) : a.v ? (t < 0.4 ? tlMix(a.m1, a.m2, lV, 0) : tlMix(a.m1, a.m2, gV, 1)) : (t < 0.8 ? tlMix(a.m1, a.m2, lP, 0) : tlMix(a.m1, a.m2, gP, 1));
-    for (const a of GAFF) a.im.setMatrixAt(a.i, mx(a)); GIMS.forEach(im => im.instanceMatrix.needsUpdate = true);
-    for (const a of FAFF) flowers.setMatrixAt(a.i, mx(a)); flowers.instanceMatrix.needsUpdate = true; }
+  const fk = 's' + [hV, hP, lV, gV, lP, gP].join(); if (TLK.f !== fk) { TLK.f = fk;
+    tlGrass(a => a.b ? a.m2 : a.hide ? tlMix(a.m1, a.m2, a.v ? hV : hP, 0) : a.v ? (t < 0.4 ? tlMix(a.m1, a.m2, lV, 0) : tlMix(a.m1, a.m2, gV, 1)) : (t < 0.8 ? tlMix(a.m1, a.m2, lP, 0) : tlMix(a.m1, a.m2, gP, 1))); }
   { const kdem = clamp((t - 0.005) / 0.09, 0, 1), kreb = clamp((t - 0.565) / 0.11, 0, 1), u = t < 0.3 ? (kdem >= 1 ? -1 : 1 - kdem) : (kreb <= 0 ? -1 : kreb);
     for (const o of TLOB) o.m.geometry.setDrawRange(0, (o.base + tlCnt(o.U, u)) * 3); }
   OLDG.visible = true; const ko = sstep(0.02, 0.10, t); for (const o of TLOLD) o.m.geometry.setDrawRange(0, tlCnt(o.T, ko >= 1 ? -1 : 1 - ko) * 3);
@@ -1557,13 +1648,31 @@ function tlApply(t) {
   if (TLPOND) { const kw = sstep(0.86, 0.92, t); TLPOND.visible = kw > 0; TLPOND.position.y = -2.4 * (1 - kw); }
   for (const o of TLLATE) o.visible = t >= 0.97;
   if (REEDS.mesh) REEDS.mesh.count = Math.round(REEDS.length * sstep(0.88, 0.95, t));
-  // caption
-  let ph = TLPH[0][1]; for (const [a, n] of TLPH) if (t >= a) ph = n; const wk = t > 0.001 && t < 0.999 ? 'week ' + Math.max(1, Math.ceil(t * 32)) + ' of 32' : '';
-  const P = $('#tlPh'), W = $('#tlWk'); if (P.textContent !== ph) P.textContent = ph; if (W.textContent !== wk) { W.textContent = wk; W.hidden = !wk; }
+  // behind the house it is already done
+  for (const o of TLBSOL) o.m.geometry.setDrawRange(0, Infinity); OLDBK.visible = false; BGRAV.visible = true; TLDIG.visible = TLFILL.visible = false;
+}
+// behind the house, as it would be built: turf and the old trench wall off, dig down to the ground floor, the wall row by row, backfill, gravel, the bridge last
+function tlBack(t) {
+  TLF = TLG = 0; GCUT.value = 0; TLPIT.visible = TLBASIN.visible = false; OLDG.visible = true;
+  for (const o of TLOB) o.m.geometry.setDrawRange(0, Infinity); for (const o of TLOLD) o.m.geometry.setDrawRange(0, Infinity); for (const o of TLSOL) o.m.geometry.setDrawRange(0, 0);
+  if (TLPOND) TLPOND.visible = false; for (const o of TLLATE) o.visible = false; if (REEDS.mesh) REEDS.mesh.count = 0;
+  const kc = sstep(0.002, 0.08, t), kdig = sstep(0.08, 0.30, t), kfill = sstep(0.60, 0.66, t);
+  TLFB = kc; TLGB = kfill;
+  const gk = 'b' + kdig + ',' + kfill; if (TLK.g !== gk) { TLK.g = gk; tlGroundB(kdig, kfill); }
+  TLDIG.visible = t > 0.085 && t < 0.68; TLFILL.visible = kfill > 0.02 && t < 0.93; BGRAV.visible = t >= 0.68;
+  const hB = 1 - kc, lB = 1 - sstep(0.57, 0.61, t), gB = sstep(0.93, 0.99, t);
+  const fk = 'b' + [hB, lB, gB].join(); if (TLK.f !== fk) { TLK.f = fk; tlGrass(a => !a.b ? a.m1 : a.hide ? tlMix(a.m1, a.m2, hB, 0) : t < 0.8 ? tlMix(a.m1, a.m2, lB, 0) : tlMix(a.m1, a.m2, gB, 1)); }
+  OLDBK.visible = true; const ko = sstep(0.02, 0.08, t); for (const o of TLBOLD) o.m.geometry.setDrawRange(0, tlCnt(o.T, ko >= 1 ? -1 : 1 - ko) * 3);
+  for (const o of TLBSOL) o.m.geometry.setDrawRange(0, tlCnt(o.T, t) * 3);
+}
+function tlApply(t) {
+  const P = PROJ[TL.p]; if (TL.p === 'back') tlBack(t); else tlSauna(t);
+  let ph = P.ph[0][1]; for (const [a, n] of P.ph) if (t >= a) ph = n; const wk = t > 0.001 && t < 0.999 ? 'week ' + Math.max(1, Math.ceil(t * P.weeks)) + ' of ' + P.weeks : '';
+  const E = $('#tlPh'), W = $('#tlWk'); if (E.textContent !== ph) E.textContent = ph; if (W.textContent !== wk) { W.textContent = wk; W.hidden = !wk; }
   $('#tlBar').value = Math.round(t * 1000);
 }
 // a sun that races across the sky, one sweep for every two weeks of building, a little darker at each night
-function tlSun(S) { if (TL.t <= 0.001 || TL.t >= 0.999) { sun.intensity = S.sunI; skyMat.uniforms.sunDir.value.set(...S.sun).normalize(); return S.sun; } const f = (TL.t * 16) % 1, base = Math.atan2(S.sun[2], S.sun[0]), az = base + (f - 0.5) * 2.4, el = 0.1 + 0.9 * Math.sin(Math.PI * f), c = Math.cos(el), v = [Math.cos(az) * c, Math.sin(el), Math.sin(az) * c];
+function tlSun(S) { if (TL.t <= 0.001 || TL.t >= 0.999) { sun.intensity = S.sunI; skyMat.uniforms.sunDir.value.set(...S.sun).normalize(); return S.sun; } const f = (TL.t * PROJ[TL.p].weeks / 2) % 1, base = Math.atan2(S.sun[2], S.sun[0]), az = base + (f - 0.5) * 2.4, el = 0.1 + 0.9 * Math.sin(Math.PI * f), c = Math.cos(el), v = [Math.cos(az) * c, Math.sin(el), Math.sin(az) * c];
   sun.intensity = S.sunI * (0.45 + 0.55 * sstep(0, 0.18, f) * sstep(1, 0.82, f)); skyMat.uniforms.sunDir.value.set(...v).normalize(); return v; }
 function tlFrame(dt) {
   const cp = Math.cos(cam.pitch), dir = _p.set(Math.sin(cam.yaw) * cp, Math.sin(cam.pitch), Math.cos(cam.yaw) * cp);
@@ -1573,21 +1682,21 @@ function tlFrame(dt) {
   const cg = hAt(camera.position.x, camera.position.z) + 1.2; if (camera.position.y < cg) camera.position.y = cg; camera.lookAt(C[0], C[1], C[2]);
 }
 function tlPlay(d) { TL.dir = d; const b = $('#tlPlay'); b.setAttribute('aria-pressed', String(d > 0)); b.innerHTML = d > 0 ? '&#10074;&#10074; Pause' : TL.t >= 1 ? 'Again &#9654;' : 'Construct &#9654;'; }
-function tlOpen() {
-  if (car) getOut(true); tlPrep(); listOpen(false);
-  visitedNew = true; setMode(true); TL.on = true; TL.t = 0; TL.last = -1; TLK.g = TLK.f = null; document.body.classList.add('tl'); $('#tl').hidden = false; $('#plan').hidden = true;
-  for (const b of [boar, ...PIGS]) if (inZone(b.x, b.z) || b.lv) { b.lv = 0; b.x = 26.2 + (b === boar ? 0 : 1.2); b.z = 23.5; }
-  cam.yaw = TLYAW; cam.pitch = 0.5; cam.tDist = 27; tlApply(0); setTimeout(() => { if (TL.on && TL.t === 0 && !TL.dir) tlPlay(1); }, 900);
+function tlOpen(p) {
+  if (car) getOut(true); tlPrep(); listOpen(false); const P = PROJ[p];
+  visitedNew = true; setMode(true); TL.p = p; TL.dur = P.dur; TL.c = P.c; TL.on = true; TL.t = 0; TL.last = -1; TLK.g = TLK.f = null; document.body.classList.add('tl'); $('#tl').hidden = false; $('#plan').hidden = true;
+  for (const b of [boar, ...PIGS]) { b.onBB = false; if (inZone(b.x, b.z) || b.lv) { b.lv = 0; b.x = 26.2 + (b === boar ? 0 : 1.2); b.z = 23.5; } }
+  cam.yaw = P.yaw; cam.pitch = P.pitch; cam.tDist = P.dist; tlApply(0); setTimeout(() => { if (TL.on && TL.t === 0 && !TL.dir) tlPlay(1); }, 900);
 }
 function tlClose() {
-  const keep = TL.t > 0.5; tlPlay(0); TL.on = false; TLF = TLG = 1;
-  for (const o of [...TLSOL, ...TLOLD, ...TLOB]) o.m.geometry.setDrawRange(0, Infinity); TLPIT.visible = TLBASIN.visible = false; if (TLPOND) { TLPOND.visible = true; TLPOND.position.y = 0; } for (const o of TLLATE) o.visible = true; if (REEDS.mesh) REEDS.mesh.count = REEDS.length;
+  const keep = TL.t > 0.5; tlPlay(0); TL.on = false; TLF = TLG = TLFB = TLGB = 1;
+  for (const o of [...TLSOL, ...TLOLD, ...TLOB, ...TLBSOL, ...TLBOLD]) o.m.geometry.setDrawRange(0, Infinity); TLPIT.visible = TLBASIN.visible = TLDIG.visible = TLFILL.visible = false; BGRAV.visible = true; if (TLPOND) { TLPOND.visible = true; TLPOND.position.y = 0; } for (const o of TLLATE) o.visible = true; if (REEDS.mesh) REEDS.mesh.count = REEDS.length;
   const S = STY[SI]; sun.intensity = S.sunI; skyMat.uniforms.sunDir.value.set(...S.sun).normalize();
   setMode(keep); document.body.classList.remove('tl'); $('#tl').hidden = true; $('#plan').hidden = false; cam.tDist = 15; cam.pitch = 0.3;
 }
 function listOpen(on) { $('#projList').hidden = !on; $('#bProj').setAttribute('aria-expanded', String(on)); }
 $('#bProj').onclick = () => listOpen($('#projList').hidden);
-$('#projList [data-p="sauna"]').onclick = tlOpen;
+document.querySelectorAll('#projList [data-p]').forEach(b => b.onclick = () => tlOpen(b.dataset.p));
 $('#tlPlay').onclick = () => { if (TL.dir > 0) return tlPlay(0); if (TL.t >= 1) TL.t = 0; tlPlay(1); };
 $('#tlBar').oninput = e => { tlPlay(0); TL.t = +e.target.value / 1000; };
 $('#tlX').onclick = tlClose;
