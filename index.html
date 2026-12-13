@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Finca Jabalí walkthrough: today and new</title>
-<meta name="claude:search" content="A small live 3D scene of a farmhouse with rust-red roofs and a stone granary on a grassy hillside, shown in three illustrated looks: ink and flat colour, soft pastel, and painted watercolour. Walk around as a wild boar with piglets following, switch the style with buttons, orbit and zoom the camera. A style sample or art-direction test for a stylised 3D walkthrough.">
+<meta name="claude:search" content="A live illustrated 3D walkthrough of a farmhouse on a hillside, in three looks: ink and flat colour, soft pastel and painted. Walk around as a wild boar with piglets, switch between today and a new design, and open the Projects tab to watch the sauna, vaulted cellar and pond being built as a timelapse: the outbuilding comes down, stone barrel vaults go up, earth covers them, the outbuilding is rebuilt and the pond filled.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -22,6 +22,23 @@
   #plan { top: 54px; left: 50%; transform: translateX(-50%); }
   #plan button[data-m="1"][aria-pressed="true"] { background: #c8452e; }
   #bRun { display: none; }
+  [hidden] { display: none !important; }
+  #proj { top: 10px; right: 10px; }
+  #bProj[aria-expanded="true"] { background: #2a2433; color: #fff8ea; }
+  #projList { position: fixed; top: 58px; right: 10px; width: min(330px, calc(100vw - 20px)); background: rgba(255, 251, 242, .95); border: 1px solid rgba(42, 36, 51, .14); border-radius: 14px; padding: 6px; box-shadow: 0 8px 28px rgba(42, 36, 51, .2); z-index: 3; }
+  #projList h2 { font: 600 11px/1 "IBM Plex Sans", system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; opacity: .55; margin: 8px 10px 6px; }
+  #projList button { display: block; width: 100%; text-align: left; border-radius: 10px; padding: 10px; }
+  #projList b { display: block; font: 700 15px/1.2 "Bricolage Grotesque", sans-serif; }
+  #projList span { display: block; font-size: 12px; opacity: .7; margin-top: 4px; line-height: 1.35; }
+  #tl { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); width: min(600px, calc(100vw - 20px)); z-index: 3; }
+  #tlCap { text-align: center; margin-bottom: 8px; pointer-events: none; }
+  #tlCap b { display: inline-block; font: 700 17px/1.25 "Bricolage Grotesque", sans-serif; background: rgba(255, 251, 242, .86); padding: 7px 14px; border-radius: 12px; }
+  #tlCap span { display: inline-block; margin-left: 6px; font-size: 12.5px; background: #2a2433; color: #fff8ea; padding: 5px 10px; border-radius: 999px; vertical-align: 2px; }
+  #tl .bar { position: static; align-items: center; border-radius: 999px; }
+  #tlBar { flex: 1; min-width: 40px; accent-color: #c8452e; margin: 0 6px; }
+  #tlPlay[aria-pressed="true"] { background: #c8452e; color: #fff8ea; }
+  body.tl #proj, body.tl #stick, body.tl #acts, body.tl #tools, body.tl #hint { display: none !important; }
+  @media (max-width: 520px) { #tlCap b { font-size: 15px; } #tl button { padding: 11px 11px; } }
   #hint { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); font-size: 12.5px; background: rgba(255, 251, 242, .74); padding: 6px 12px; border-radius: 999px; white-space: nowrap; transition: opacity .8s; pointer-events: none; }
   #hint.off { opacity: 0; }
   #hint .t { display: none; }
@@ -31,6 +48,7 @@
   #stick i { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px; border-radius: 50%; background: rgba(42, 36, 51, .6); pointer-events: none; }
   @media (pointer: coarse), (max-width: 700px) {
     #stick, #bRun { display: block; } #acts { bottom: 66px; }
+    #proj { top: 54px; } #projList { top: 104px; }
     #hint { bottom: auto; top: 104px; font-size: 12px; } #hint .k { display: none; } #hint .t { display: inline; }
     button { padding: 12px 15px; font-size: 14px; }
   }
@@ -50,6 +68,10 @@
   <button data-s="2" aria-pressed="false">Painted</button>
 </div>
 <div id="plan" class="bar" role="group" aria-label="Plan"><button data-m="0" aria-pressed="true">Today</button><button data-m="1" aria-pressed="false" title="New design: sauna vault, swimming pond, waterfall, footbridge">New</button></div>
+<div id="proj" class="bar"><button id="bProj" aria-expanded="false" aria-controls="projList">Projects</button></div>
+<div id="projList" hidden><h2>Projects</h2><button data-p="sauna"><b>Sauna, vaulted cellar &amp; pond</b><span>The outbuilding comes down, two stone barrel vaults are built in the pit, earth goes over them, the outbuilding goes back up, then the pond. Plays as a timelapse.</span></button></div>
+<div id="tl" hidden><div id="tlCap"><b id="tlPh">Today</b><span id="tlWk"></span></div>
+  <div class="bar"><input id="tlBar" type="range" min="0" max="1000" value="0" aria-label="Build progress"><button id="tlPlay" aria-pressed="false">Construct &#9654;</button><button id="tlX" aria-label="Close timelapse">&#10005;</button></div></div>
 <div id="tools" class="bar"><button id="bRun" aria-pressed="false">Run</button><button id="bZoom">Zoom out</button></div>
 <div id="acts" class="bar" role="group" aria-label="Jabalí"><button id="bCar" hidden>Drive</button><button id="bSit">Sit</button><button id="bRoll">Roll</button></div>
 <div id="hint"><span class="k">W A S D to walk · Shift to run · drag to look · wheel to zoom · C to sit · R to roll · E to drive · N for new / today</span><span class="t">Stick to walk · drag to look · pinch to zoom</span></div>
@@ -59,6 +81,7 @@
 <script type="module">
 import * as THREE from 'three';
 const $ = s => document.querySelector(s);
+var TLF = 1, TLG = 1;            // timelapse: how far the clearing (TLF) and the new ground (TLG) have got; 1 outside the timelapse
 const D = await (await fetch('data.json')).json();
 
 // ------------------------------------------------------------------ helpers
@@ -728,13 +751,13 @@ const nearItem = (x, z, d) => rdist(x, z, [HX - 1, HX + 1, HZ - 2, HZ + 2]) < d 
     for (let i = 0; i < 160; i++) { const k = 2 + (rnd() * (RIV.length - 4) | 0), p = RIV[k]; if (!inT(p.x, p.z)) continue; const [nx, nz] = side(k), u = (rnd() < 0.5 ? -1 : 1) * p.hw * R(0.55, 1.0), x = p.x + nx * u + R(-0.2, 0.2), z = p.z + nz * u + R(-0.2, 0.2), s = R(0.05, 0.12);
       B.ball('rock', [x, p.wl - 0.03, z], s * 1.3, s * 0.6, s, 0); } }
 }
-B.build(world);
+const HOUSEM = B.build(world);
 
 const foliage = new THREE.InstancedMesh(blobGeo, M('white'), FOL.length); reg(foliage); world.add(foliage);
 const flowers = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), M('white3'), FLOW.length); reg(flowers, { outline: false, cast: false }); world.add(flowers);
 { const m = new THREE.Matrix4(), q = new THREE.Quaternion(); FLOW.forEach((f, i) => { m.compose(V3(f.x, f.y, f.z), q, V3(f.s, f.s * 0.8, f.s)); flowers.setMatrixAt(i, m); }); }
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = V3(), _sc = V3(), _c = new THREE.Color();
-function swayFoliage(t) { const nw = typeof NEW !== 'undefined' && NEW; for (let i = 0; i < FOL.length; i++) { const f = FOL[i], w = f.sway * 0.28, ph = f.x * 0.21 + f.z * 0.17; if (nw && f.hidNew) { foliage.setMatrixAt(i, _m.makeScale(0, 0, 0)); continue; } _p.set(f.x + (Math.sin(t * 0.9 + ph) + 0.4 * Math.sin(t * 2.3 + ph * 1.7)) * w, f.y + (nw && f.dyNew || 0), f.z + Math.cos(t * 0.7 + ph) * w * 0.6); _e.set(0, f.rot, Math.sin(t * 1.1 + ph) * 0.05 * f.sway); _q.setFromEuler(_e); _sc.set(f.sx, f.sy, f.sz); _m.compose(_p, _q, _sc); foliage.setMatrixAt(i, _m); } foliage.instanceMatrix.needsUpdate = true; }
+function swayFoliage(t) { const nw = typeof NEW !== 'undefined' && NEW; for (let i = 0; i < FOL.length; i++) { const f = FOL[i], w = f.sway * 0.28, ph = f.x * 0.21 + f.z * 0.17; const hk = nw && f.hidNew ? TLF : 0; if (hk >= 0.999) { foliage.setMatrixAt(i, _m.makeScale(0, 0, 0)); continue; } _p.set(f.x + (Math.sin(t * 0.9 + ph) + 0.4 * Math.sin(t * 2.3 + ph * 1.7)) * w, f.y + (nw && f.dyNew || 0) * TLG, f.z + Math.cos(t * 0.7 + ph) * w * 0.6); _e.set(0, f.rot, Math.sin(t * 1.1 + ph) * 0.05 * f.sway); _q.setFromEuler(_e); _sc.set(f.sx, f.sy, f.sz).multiplyScalar(1 - hk); _m.compose(_p, _q, _sc); foliage.setMatrixAt(i, _m); } foliage.instanceMatrix.needsUpdate = true; }
 swayFoliage(0);
 
 // ------------------------------------------------------------------ grass
@@ -1217,7 +1240,7 @@ function setMode(on) {
   const touched = new Set(); for (const a of GAFF) { a.im.setMatrixAt(a.i, on ? a.m2 : a.m1); touched.add(a.im); } touched.forEach(im => im.instanceMatrix.needsUpdate = true);
   for (const a of FAFF) flowers.setMatrixAt(a.i, on ? a.m2 : a.m1); flowers.instanceMatrix.needsUpdate = true;
   for (const t of TRUNKS) t.hid = on && t.hidNew;
-  document.querySelectorAll('#plan button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.m === (on ? 1 : 0))));
+  document.querySelectorAll('#plan button[data-m]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.m === (on ? 1 : 0))));
   try { history.replaceState(null, '', '#' + ['ink', 'soft', 'painted'][SI] + (on ? '-new' : '')); } catch (e) {}
   if (on && !visitedNew) { visitedNew = true; Object.assign(boar, { x: 26.2, z: 21.2, yaw: -2.2 }); PIGS.forEach((p, i) => { p.x = boar.x - 1.2 - i * 0.5; p.z = boar.z + (i - 1) * 0.6; }); cam.yaw = 0.55; cam.pitch = 0.36; cam.tDist = 12; }
 }
@@ -1419,7 +1442,7 @@ function applyStyle(si) {
 const cam = { yaw: 0.62, pitch: 0.25, dist: 15, tDist: 15 };
 let FOV0 = 46;
 const keys = new Set(); let stickV = [0, 0];
-addEventListener('keydown', e => { if (e.target.tagName === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return; keys.add(e.key.toLowerCase()); if ('123'.includes(e.key)) applyStyle(+e.key - 1); if (e.key === 'n' || e.key === 'N') setMode(!NEW); if ((e.key === 'r' || e.key === 'R') && !e.repeat) rollBoar(); if ((e.key === 'c' || e.key === 'C') && !e.repeat) sitBoar(); if ((e.key === 'e' || e.key === 'E') && !e.repeat) toggleCar(); if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault(); });
+addEventListener('keydown', e => { if (e.target.tagName === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return; keys.add(e.key.toLowerCase()); if ('123'.includes(e.key)) applyStyle(+e.key - 1); if ((e.key === 'n' || e.key === 'N') && !TL.on) setMode(!NEW); if ((e.key === 'r' || e.key === 'R') && !e.repeat) rollBoar(); if ((e.key === 'c' || e.key === 'C') && !e.repeat) sitBoar(); if ((e.key === 'e' || e.key === 'E') && !e.repeat) toggleCar(); if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault(); });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());
 const ptrs = new Map(); let pinch = 0;
 canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; });
@@ -1434,10 +1457,137 @@ $('#bSit').onclick = sitBoar; $('#bCar').onclick = toggleCar; $('#bRoll').onclic
 $('#bRun').onclick = e => { runOn = !runOn; e.currentTarget.setAttribute('aria-pressed', String(runOn)); };
 bZoom.onclick = () => { const out = cam.tDist < 14; cam.tDist = out ? 27 : 3.6; cam.pitch = out ? 0.5 : 0.22; };
 document.querySelectorAll('#styles button').forEach(b => b.onclick = () => applyStyle(+b.dataset.s));
-document.querySelectorAll('#plan button').forEach(b => b.onclick = () => setMode(b.dataset.m === '1'));
+document.querySelectorAll('#plan button[data-m]').forEach(b => b.onclick = () => setMode(b.dataset.m === '1'));
 { const st = $('#stick'), knob = st.firstElementChild; let id = null; const set = e => { const r = st.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / (r.width / 2), y = (e.clientY - r.top - r.height / 2) / (r.height / 2); const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } stickV = [x, y]; knob.style.transform = `translate(${x * 33}px,${y * 33}px)`; };
   st.addEventListener('pointerdown', e => { id = e.pointerId; st.setPointerCapture(id); set(e); }); st.addEventListener('pointermove', e => { if (e.pointerId === id) set(e); });
   const end = () => { id = null; stickV = [0, 0]; knob.style.transform = ''; }; st.addEventListener('pointerup', end); st.addEventListener('pointercancel', end); }
+
+
+// ------------------------------------------------------------------ projects: the build as a timelapse (test). t 0 = today, 1 = the new design finished
+// order as it would be built: outbuilding down, pit, vaults (floor, walls, arches), earth over them, outbuilding up again, pond dug, pond walls and timberwork, water in, windows last
+const TL = { on: false, t: 0, dir: 0, dur: 32, c: [28.6, -2.6, 14.8], last: -1, ready: false };
+const TLPH = [[0, 'Today'], [0.002, 'Taking down the outbuilding, clearing the site'], [0.10, 'Digging the pit for the vaults'], [0.20, 'Building the vaults: floor, walls, then the arches'],
+  [0.46, 'Covering the vaults with earth'], [0.56, 'Rebuilding the outbuilding'], [0.68, 'Digging the pond'], [0.76, 'Pond walls, deck, footbridge and flume'], [0.86, 'Filling the pond'],
+  [0.92, 'Windows and door in the arches'], [0.97, 'Water on: waterfall and sauna stove'], [0.999, 'Finished']];
+let POSD, NORD, VREG, TLSOL = [], TLOLD = [], TLOB = [], TLPOND = null, TLLATE = [], GIMS, TLPIT, TLBASIN;
+const tlCnt = (T, t) => { let lo = 0, hi = T.length; while (lo < hi) { const m = (lo + hi) >> 1; if (T[m] <= t) lo = m + 1; else hi = m; } return lo; };
+// reorders a merged mesh's triangles by build time; returns the sorted times
+function tlSort(mesh, key) { const g = mesh.geometry, P = g.attributes.position.array, I = g.index.array, n = I.length / 3, tri = new Array(n);
+  for (let t = 0; t < n; t++) { const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3; tri[t] = [key((P[a] + P[b] + P[c]) / 3, (P[a + 1] + P[b + 1] + P[c + 1]) / 3, (P[a + 2] + P[b + 2] + P[c + 2]) / 3), t]; }
+  tri.sort((p, q) => p[0] - q[0]); const J = new I.constructor(I.length); tri.forEach(([, t], k) => { J[k * 3] = I[t * 3]; J[k * 3 + 1] = I[t * 3 + 1]; J[k * 3 + 2] = I[t * 3 + 2]; });
+  I.set(J); g.index.needsUpdate = true; return Float32Array.from(tri, p => p[0]); }
+var TLYAW = 1.05;
+const TLSTRUCT = new Set(['stone', 'slab', 'plaster', 'rock']);
+const TLPITR = [VXW - 0.4, VXF + 0.3, VWN[0] - 0.4, VWS[1] + 0.4];
+const tlInV = (x, z) => x > TLPITR[0] - 0.2 && rdist(x, z, TLPITR) < 4 && pondD(x, z) > 0.8;          // ground that belongs to the vault pit (not the pond)
+// when each piece of the new design goes in
+function tlWhen(x, y, z, key) {
+  const st = TLSTRUCT.has(key), j = hash(x * 1.7, z * 2.3) * 0.004, n = (v, a, b) => clamp((v - a) / (b - a), 0, 1);
+  const relax = x > OBR[0] - 0.05 && x < OBR[1] && z > OBR[2] && z < OBR[3] && y > -1.45;
+  if (((key === 'glass' || key === 'glow' || key === 'oldwood') && x > VXE - 0.1 && x < VXE + 1.0 && z > VWN[0] && z < VWS[1] && y < -1.8) || (key === 'glass' && relax && x < OBR[0] + 0.4))
+    return 0.92 + 0.045 * n(y, VF, -1.8) + j;                                                              // windows and the door, last of the building work
+  if (relax) return key === 'wood' && Math.abs(y - RLX.y) < 0.08 ? 0.562 : st ? 0.565 + 0.1 * n(y, -1.3, 2.1) : 0.975;   // the relax room: floor with the walls, furnishings at the very end
+  if (x > VXW - 0.7 && x < VXF + 0.15 && z > VWN[0] - 0.4 && z < VWS[1] + 0.4 && y < -0.9) {
+    if (st) return 0.20 + 0.255 * n(y, -3.95, -0.95) + j;                                                  // vault masonry, from the floor up to the crowns and the end wall
+    if (x > VXW && x < VXE - 0.08 && z > VWN[0] && z < VWS[1]) return 0.975; }                           // sauna, cool room, rest room, stair: not part of the show
+  return 0.76 + 0.095 * n(y, -4.4, -1.0) + j;                                                              // pond walls, platform, deck, footbridge, flume, intake
+}
+function tlPrep() {
+  if (TL.ready) return; TL.ready = true;
+  // ground while dug: the lower of today and new, and an open pit round the vaults (steep sides, never west of the outbuilding)
+  POSD = POS1.slice(); VREG = new Uint8Array(NX * NZ);
+  for (let k = 0; k < NX * NZ; k++) { const x = POS1[k * 3], z = POS1[k * 3 + 2]; let y = Math.min(POS1[k * 3 + 1], POS2[k * 3 + 1]);
+    if (x > TLPITR[0] - 0.2) { const d = rdist(x, z, TLPITR); if (d < 4) y = Math.min(y, VF - 0.12 + d * 1.5); } POSD[k * 3 + 1] = y; VREG[k] = tlInV(x, z) ? 1 : 0; }
+  const pa = groundGeo.attributes.position, na = groundGeo.attributes.normal; pa.array.set(POSD); groundGeo.computeVertexNormals(); NORD = na.array.slice();
+  // bare earth over the dug cells: the pit round the vaults (covered again later) and the pond basin (until the water is in); it shares the ground's vertices
+  const ip = [], ib = [];
+  for (let j = 0; j < NZ - 1; j++) for (let i = 0; i < NX - 1; i++) { const a = j * NX + i, b = a + 1, c = a + NX, d = c + 1, cx = (POS1[a * 3] + POS1[d * 3]) / 2, cz = (POS1[a * 3 + 2] + POS1[d * 3 + 2]) / 2;
+    const dug = Math.max(...[a, b, c, d].map(k => POS1[k * 3 + 1] - POSD[k * 3 + 1])); if (dug < 0.12) continue; (VREG[a] && VREG[d] ? ip : ib).push(a, c, b, b, c, d); }
+  const mk = idx => { const g = new THREE.BufferGeometry(); g.setAttribute('position', pa); g.setAttribute('normal', na); g.setIndex(idx); const m = reg(new THREE.Mesh(g, M('dirt2')), { cast: false }); m.position.y = 0.035; m.frustumCulled = false; m.visible = false; world.add(m); return m; };
+  TLPIT = mk(ip); TLBASIN = mk(ib);
+  // the new design, piece by piece
+  NEWG.traverse(o => { if (!o.isMesh) return;
+    if (o.material === pondMat) { TLPOND = o; return; }
+    if (o.isInstancedMesh || !o.geometry.index || !(o.material.userData && o.material.userData.key)) { TLLATE.push(o); return; }
+    const key = o.material.userData.key; TLSOL.push({ m: o, T: tlSort(o, (x, y, z) => tlWhen(x, y, z, key)) }); });
+  // today's floor, partition and door in the outbuilding go from the top down
+  OLDG.traverse(o => { if (o.isMesh && o.geometry.index) { const T = tlSort(o, (x, y) => y), lo = T[0], hi = T[T.length - 1]; TLOLD.push({ m: o, T: T.map(v => (v - lo) / Math.max(0.01, hi - lo)) }); } });
+  for (const a of [...GAFF, ...FAFF]) { const e = a.m2.elements; a.hide = e[0] === 0 && e[5] === 0 && e[10] === 0; a.v = tlInV(a.m1.elements[12], a.m1.elements[14]); }
+  GIMS = new Set(GAFF.map(a => a.im));
+  // the whole outbuilding (walls, windows, doors, roof) lives in the house's merged meshes: move its triangles to the end of each index, lowest first, so a draw range can take it down and put it up again
+  const OBX = [17.2, 23.8, 10.2, 19.45];
+  for (const m of HOUSEM) { const g = m.geometry, P = g.attributes.position.array, I = g.index.array, n = I.length / 3, keep = [], ob = [];
+    for (let t = 0; t < n; t++) { const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3, x = (P[a] + P[b] + P[c]) / 3, y = (P[a + 1] + P[b + 1] + P[c + 1]) / 3, z = (P[a + 2] + P[b + 2] + P[c + 2]) / 3;
+      (x > OBX[0] && x < OBX[1] && z > OBX[2] && z < OBX[3] && y > -1.9 ? ob : keep).push([y, t]); }
+    if (!ob.length) continue; ob.sort((p, q) => p[0] - q[0]); const J = new I.constructor(I.length); let k = 0;
+    for (const [, t] of keep) { J[k++] = I[t * 3]; J[k++] = I[t * 3 + 1]; J[k++] = I[t * 3 + 2]; } for (const [, t] of ob) { J[k++] = I[t * 3]; J[k++] = I[t * 3 + 1]; J[k++] = I[t * 3 + 2]; }
+    I.set(J); g.index.needsUpdate = true; TLOB.push({ m, base: keep.length, Y: Float32Array.from(ob, p => p[0]) }); }
+  { const lo = Math.min(...TLOB.map(o => o.Y[0])), hi = Math.max(...TLOB.map(o => o.Y[o.Y.length - 1])); for (const o of TLOB) o.U = o.Y.map(y => (y - lo) / Math.max(0.01, hi - lo)); }
+}
+const _tm = new THREE.Matrix4();
+function tlMix(m1, m2, sc, dyk) { const e = _tm.elements, a = m1.elements; for (let i = 0; i < 12; i++) e[i] = a[i] * sc; e[12] = a[12]; e[13] = a[13] + (m2.elements[13] - a[13]) * dyk; e[14] = a[14]; e[15] = 1; return _tm; }
+// the vault pit is dug and filled again on its own; the rest (pond, banks) moves later in one go
+function tlGround(kdV, kvV, kP) { const pa = groundGeo.attributes.position, na = groundGeo.attributes.normal, P = pa.array, N = na.array;
+  for (let k = 0, n = NX * NZ; k < n; k++) { const i = k * 3; let A, B, f;
+    if (VREG[k]) { if (kvV > 0) { A = POSD; B = POS2; f = kvV; } else { A = POS1; B = POSD; f = kdV; } if (kvV > 0) { N[i] = NORD[i] + (NOR2[i] - NORD[i]) * f; N[i + 1] = NORD[i + 1] + (NOR2[i + 1] - NORD[i + 1]) * f; N[i + 2] = NORD[i + 2] + (NOR2[i + 2] - NORD[i + 2]) * f; } else { N[i] = NOR1[i] + (NORD[i] - NOR1[i]) * f; N[i + 1] = NOR1[i + 1] + (NORD[i + 1] - NOR1[i + 1]) * f; N[i + 2] = NOR1[i + 2] + (NORD[i + 2] - NOR1[i + 2]) * f; } }
+    else { A = POS1; B = POS2; f = kP; N[i] = NOR1[i] + (NOR2[i] - NOR1[i]) * f; N[i + 1] = NOR1[i + 1] + (NOR2[i + 1] - NOR1[i + 1]) * f; N[i + 2] = NOR1[i + 2] + (NOR2[i + 2] - NOR1[i + 2]) * f; }
+    P[i + 1] = A[i + 1] + (B[i + 1] - A[i + 1]) * f; }
+  pa.needsUpdate = na.needsUpdate = true; }
+const TLK = {};
+function tlApply(t) {
+  const kc = sstep(0, 0.10, t), kdV = sstep(0.10, 0.20, t), kvV = sstep(0.46, 0.56, t), kP = sstep(0.68, 0.76, t);
+  TLF = kc; TLG = kvV; GCUT.value = t > 0.565 ? 1 : 0;
+  const gk = kdV + ',' + kvV + ',' + kP; if (TLK.g !== gk) { TLK.g = gk; tlGround(kdV, kvV, kP); }
+  TLPIT.visible = t > 0.102 && kvV < 0.55; TLBASIN.visible = t > 0.682 && t < 0.92;
+  // grass and flowers: cleared where the works are, lifted with the turf where the ground moves, growing back on the new earth; the vault pit first, the pond later
+  const hV = 1 - kc, hP = 1 - sstep(0.66, 0.70, t), lV = 1 - sstep(0.10, 0.15, t), gV = sstep(0.50, 0.60, t), lP = 1 - sstep(0.68, 0.72, t), gP = sstep(0.84, 0.92, t);
+  const fk = [hV, hP, lV, gV, lP, gP].join(); if (TLK.f !== fk) { TLK.f = fk;
+    const mx = a => a.hide ? tlMix(a.m1, a.m2, a.v ? hV : hP, 0) : a.v ? (t < 0.4 ? tlMix(a.m1, a.m2, lV, 0) : tlMix(a.m1, a.m2, gV, 1)) : (t < 0.8 ? tlMix(a.m1, a.m2, lP, 0) : tlMix(a.m1, a.m2, gP, 1));
+    for (const a of GAFF) a.im.setMatrixAt(a.i, mx(a)); GIMS.forEach(im => im.instanceMatrix.needsUpdate = true);
+    for (const a of FAFF) flowers.setMatrixAt(a.i, mx(a)); flowers.instanceMatrix.needsUpdate = true; }
+  { const kdem = clamp((t - 0.005) / 0.09, 0, 1), kreb = clamp((t - 0.565) / 0.11, 0, 1), u = t < 0.3 ? (kdem >= 1 ? -1 : 1 - kdem) : (kreb <= 0 ? -1 : kreb);
+    for (const o of TLOB) o.m.geometry.setDrawRange(0, (o.base + tlCnt(o.U, u)) * 3); }
+  OLDG.visible = true; const ko = sstep(0.02, 0.10, t); for (const o of TLOLD) o.m.geometry.setDrawRange(0, tlCnt(o.T, ko >= 1 ? -1 : 1 - ko) * 3);
+  for (const o of TLSOL) o.m.geometry.setDrawRange(0, tlCnt(o.T, t) * 3);
+  if (TLPOND) { const kw = sstep(0.86, 0.92, t); TLPOND.visible = kw > 0; TLPOND.position.y = -2.4 * (1 - kw); }
+  for (const o of TLLATE) o.visible = t >= 0.97;
+  if (REEDS.mesh) REEDS.mesh.count = Math.round(REEDS.length * sstep(0.88, 0.95, t));
+  // caption
+  let ph = TLPH[0][1]; for (const [a, n] of TLPH) if (t >= a) ph = n; const wk = t > 0.001 && t < 0.999 ? 'week ' + Math.max(1, Math.ceil(t * 32)) + ' of 32' : '';
+  const P = $('#tlPh'), W = $('#tlWk'); if (P.textContent !== ph) P.textContent = ph; if (W.textContent !== wk) { W.textContent = wk; W.hidden = !wk; }
+  $('#tlBar').value = Math.round(t * 1000);
+}
+// a sun that races across the sky, one sweep for every two weeks of building, a little darker at each night
+function tlSun(S) { if (TL.t <= 0.001 || TL.t >= 0.999) { sun.intensity = S.sunI; skyMat.uniforms.sunDir.value.set(...S.sun).normalize(); return S.sun; } const f = (TL.t * 16) % 1, base = Math.atan2(S.sun[2], S.sun[0]), az = base + (f - 0.5) * 2.4, el = 0.1 + 0.9 * Math.sin(Math.PI * f), c = Math.cos(el), v = [Math.cos(az) * c, Math.sin(el), Math.sin(az) * c];
+  sun.intensity = S.sunI * (0.45 + 0.55 * sstep(0, 0.18, f) * sstep(1, 0.82, f)); skyMat.uniforms.sunDir.value.set(...v).normalize(); return v; }
+function tlFrame(dt) {
+  const cp = Math.cos(cam.pitch), dir = _p.set(Math.sin(cam.yaw) * cp, Math.sin(cam.pitch), Math.cos(cam.yaw) * cp);
+  if (TL.dir) { TL.t = clamp(TL.t + dt / TL.dur, 0, 1); if (!ptrs.size) cam.yaw += dt * 0.014; if (TL.t >= 1) tlPlay(0); }
+  if (TL.t !== TL.last) { TL.last = TL.t; tlApply(TL.t); }
+  const C = TL.c; camera.position.set(C[0] + dir.x * cam.dist, C[1] + dir.y * cam.dist, C[2] + dir.z * cam.dist);
+  const cg = hAt(camera.position.x, camera.position.z) + 1.2; if (camera.position.y < cg) camera.position.y = cg; camera.lookAt(C[0], C[1], C[2]);
+}
+function tlPlay(d) { TL.dir = d; const b = $('#tlPlay'); b.setAttribute('aria-pressed', String(d > 0)); b.innerHTML = d > 0 ? '&#10074;&#10074; Pause' : TL.t >= 1 ? 'Again &#9654;' : 'Construct &#9654;'; }
+function tlOpen() {
+  if (car) getOut(true); tlPrep(); listOpen(false);
+  visitedNew = true; setMode(true); TL.on = true; TL.t = 0; TL.last = -1; TLK.g = TLK.f = null; document.body.classList.add('tl'); $('#tl').hidden = false; $('#plan').hidden = true;
+  for (const b of [boar, ...PIGS]) if (inZone(b.x, b.z) || b.lv) { b.lv = 0; b.x = 26.2 + (b === boar ? 0 : 1.2); b.z = 23.5; }
+  cam.yaw = TLYAW; cam.pitch = 0.5; cam.tDist = 27; tlApply(0); setTimeout(() => { if (TL.on && TL.t === 0 && !TL.dir) tlPlay(1); }, 900);
+}
+function tlClose() {
+  const keep = TL.t > 0.5; tlPlay(0); TL.on = false; TLF = TLG = 1;
+  for (const o of [...TLSOL, ...TLOLD, ...TLOB]) o.m.geometry.setDrawRange(0, Infinity); TLPIT.visible = TLBASIN.visible = false; if (TLPOND) { TLPOND.visible = true; TLPOND.position.y = 0; } for (const o of TLLATE) o.visible = true; if (REEDS.mesh) REEDS.mesh.count = REEDS.length;
+  const S = STY[SI]; sun.intensity = S.sunI; skyMat.uniforms.sunDir.value.set(...S.sun).normalize();
+  setMode(keep); document.body.classList.remove('tl'); $('#tl').hidden = true; $('#plan').hidden = false; cam.tDist = 15; cam.pitch = 0.3;
+}
+function listOpen(on) { $('#projList').hidden = !on; $('#bProj').setAttribute('aria-expanded', String(on)); }
+$('#bProj').onclick = () => listOpen($('#projList').hidden);
+$('#projList [data-p="sauna"]').onclick = tlOpen;
+$('#tlPlay').onclick = () => { if (TL.dir > 0) return tlPlay(0); if (TL.t >= 1) TL.t = 0; tlPlay(1); };
+$('#tlBar').oninput = e => { tlPlay(0); TL.t = +e.target.value / 1000; };
+$('#tlX').onclick = tlClose;
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (TL.on) tlClose(); else listOpen(false); } });
+canvas.addEventListener('pointerdown', () => listOpen(false));
 
 // ------------------------------------------------------------------ frame
 let scale = 1, fpsT = 0, fpsN = 0, lastT = performance.now(), time = 0;
@@ -1473,8 +1623,9 @@ function frame(now) {
     camera.position.set(boar.x + dir.x * cam.dist * k, ty + dir.y * cam.dist * k, boar.z + dir.z * cam.dist * k);
     const cg = (camera.position.x > TX0 && camera.position.x < TX1 && camera.position.z > TZ0 && camera.position.z < TZ1 ? hAt(camera.position.x, camera.position.z) : farH(camera.position.x, camera.position.z) + 1.5) + 0.85; if (camera.position.y < cg) camera.position.y = cg;
     camera.lookAt(boar.x, ty + 0.25, boar.z); }
+  if (TL.on) { boar.root.visible = true; tlFrame(dt); }
   sky.position.copy(camera.position);
-  const S = STY[SI], sx = Math.round(boar.x / 2) * 2, sz = Math.round(boar.z / 2) * 2; sun.target.position.set(sx, hAt(sx, sz), sz); sun.position.set(sx + S.sun[0] * 150, hAt(sx, sz) + S.sun[1] * 150, sz + S.sun[2] * 150);
+  const S = STY[SI], SD = TL.on ? tlSun(S) : S.sun, sx = Math.round((TL.on ? TL.c[0] : boar.x) / 2) * 2, sz = Math.round((TL.on ? TL.c[2] : boar.z) / 2) * 2; sun.target.position.set(sx, hAt(sx, sz), sz); sun.position.set(sx + SD[0] * 150, hAt(sx, sz) + SD[1] * 150, sz + SD[2] * 150);
   // life
   grassU.uTime.value = time; grassU.uBoar.value.set(boar.x, 0, boar.z); waterMat.uniforms.uTime.value = time; pondMat.uniforms.uTime.value = time;
   swayFoliage(time); moveClouds(time); moveSmoke(time); moveGulls(time); if (NEW) { moveSmoke2(time); moveSpray(time); }
