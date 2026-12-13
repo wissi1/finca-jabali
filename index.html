@@ -402,7 +402,10 @@ const groundGeo = (() => {
 })();
 const groundMat = new THREE.MeshToonMaterial({ color: '#fff', gradientMap: RAMPS[0] });
 const ground = reg(new THREE.Mesh(groundGeo, groundMat), { cast: false, id: 1 }); world.add(ground);
-const GCUT = { value: 0 }, CUTGL = 'if (uCut > 0.5 && ((vWP.x > 17.8 && vWP.x < 23.15 && vWP.z > 10.8 && vWP.z < 18.85) || (vWP.x > 26.38 && vWP.x < 27.0 && vWP.z > 10.3 && vWP.z < 19.36))) discard;';
+// the house footprint: its lowest floor slabs in the plan (the outbuilding has its own rules)
+const HFP = D.hbox.filter(b => b[4] === -155 && b[0] < 1700).map(b => [b[0] / 100, b[1] / 100, b[2] / 100, b[3] / 100]);
+const HCUT = HFP.map(r => `(vWP.x > ${(r[0] + 0.03).toFixed(2)} && vWP.x < ${(r[1] - 0.03).toFixed(2)} && vWP.z > ${(r[2] + 0.03).toFixed(2)} && vWP.z < ${(r[3] - 0.03).toFixed(2)})`).join(' || ');
+const GCUT = { value: 0 }, CUTGL = 'if (' + HCUT + ') discard; if (uCut > 0.5 && ((vWP.x > 17.8 && vWP.x < 23.15 && vWP.z > 10.8 && vWP.z < 18.85) || (vWP.x > 26.38 && vWP.x < 27.0 && vWP.z > 10.3 && vWP.z < 19.36))) discard;';
 groundMat.onBeforeCompile = sh => { sh.uniforms.uCut = GCUT; sh.vertexShader = 'varying vec3 vWP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
   sh.fragmentShader = 'uniform float uCut; varying vec3 vWP;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n  ' + CUTGL); };
 { const o = GEO.find(o => o.mesh === ground); o.gm.uniforms.uCut = GCUT; o.gm.vertexShader = 'varying vec3 vWP;\n' + o.gm.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n      vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -526,7 +529,26 @@ for (const gl of D.glass) { const [x0, x1, z0, z1, y0, y1] = gl.map(v => v / 100
     for (const [p, q, r, s] of [[z0, z0 + f, y0, y1], [z1 - f, z1, y0, y1], [z0, z1, y0, y0 + f], [z0, z1, y1 - f, y1], [zm - 0.03, zm + 0.03, y0, y1]]) B.box('frame', xc - dp, xc + dp, r, s, p, q); }
   else { const zc = (z0 + z1) / 2, xm = (x0 + x1) / 2; B.box('glass', x0, x1, y0, y1, zc - 0.012, zc + 0.012);
     for (const [p, q, r, s] of [[x0, x0 + f, y0, y1], [x1 - f, x1, y0, y1], [x0, x1, y0, y0 + f], [x0, x1, y1 - f, y1], [xm - 0.03, xm + 0.03, y0, y1]]) B.box('frame', p, q, r, s, zc - dp, zc + dp); } }
-for (const d of D.doors) { const [x0, x1, z0, z1, y0, y1] = d.map(v => v / 100), B = d[0] === 1765 ? B0 : BB; if (x1 - x0 < z1 - z0) { const xc = (x0 + x1) / 2; B.box('door', xc - 0.03, xc + 0.03, y0, y1, z0, z1); } else { const zc = (z0 + z1) / 2; B.box('door', x0, x1, y0, y1, zc - 0.03, zc + 0.03); } }
+const inFP = (x, z, m = 0) => HFP.some(r => x > r[0] - m && x < r[1] + m && z > r[2] - m && z < r[3] + m);
+// inside the house: walls, floors and ceilings as boxes from the plan (as in the interior model), the jabalí steps up at most 40 cm;
+// the marble stair up to the bedrooms and the stair down to the studio, with their railings
+const HB = D.hbox.filter(b => b[0] < 1700).map(b => b.map(v => v / 100));
+for (const st of [{ x0: 6.34, x1: 8.34, z0: 15.71, z1: 16.55, from: 0, to: 1.4, n: 8, base: 0, k: 'white' }, { x0: 7.0, x1: 9.6, z0: 13.68, z1: 14.5, from: 0, to: -1.2, n: 7, base: -1.2, k: 'slab' }]) {
+  const run = (st.x1 - st.x0) / st.n; for (let i = 0; i < st.n; i++) { const t = st.from + (i + 1) * (st.to - st.from) / st.n, b0 = Math.min(st.base, t - 0.2), xa = st.x0 + i * run, xb = xa + run;
+    BB.box(st.k, xa, xb, b0, t, st.z0, st.z1); HB.push([xa, xb, st.z0, st.z1, b0, t]);
+    if (st.to > 0 && i < 6) for (const z of [15.62, 16.58]) { BB.box('oldwood', xa + run / 2 - 0.02, xa + run / 2 + 0.02, t, st.from + (i + 0.5) * (st.to - st.from) / st.n + 0.9, z + 0.01, z + 0.05); HB.push([xa, xb, z, z + 0.06, t, t + 0.88]); } }
+  if (st.to > 0) for (const z of [15.65, 16.61]) BB.cyl('oldwood', [st.x0, st.from + 0.9, z], [st.x0 + 6 * run, st.from + 6 * (st.to - st.from) / st.n + 0.9, z], 0.03, 0.03, 8); }
+for (const d of D.doors) { const [x0, x1, z0, z1, y0, y1] = d.map(v => v / 100);
+  if (d[0] === 1765) { const xc = (x0 + x1) / 2; B0.box('door', xc - 0.03, xc + 0.03, y0, y1, z0, z1); continue; }
+  // the house doors stand open, swung into the house, to the side with less in the way; a pair hinges on its outer jambs
+  const ax = x1 - x0 > z1 - z0, W = ax ? x1 - x0 : z1 - z0, xc = (x0 + x1) / 2, zc = (z0 + z1) / 2;
+  const pair = D.doors.some(o => o !== d && (ax ? Math.abs(o[2] - d[2]) < 3 && Math.abs(o[1] - d[0]) < 3 : Math.abs(o[0] - d[0]) < 3 && Math.abs(o[3] - d[2]) < 3));
+  const leaf = sg => ax ? [pair ? x1 - W : x0, pair ? x1 : x0 + W, Math.min(zc, zc + sg * W), Math.max(zc, zc + sg * W)] : [Math.min(xc, xc + sg * W), Math.max(xc, xc + sg * W), pair ? z1 - W : z0, pair ? z1 : z0 + W];
+  const busy = sg => { const r = leaf(sg); if (!inFP((r[0] + r[1]) / 2, (r[2] + r[3]) / 2)) return 99; return HB.filter(q => q[0] < r[1] + 0.1 && q[1] > r[0] - 0.1 && q[2] < r[3] + 0.1 && q[3] > r[2] - 0.1 && q[4] < y0 + 1.8 && q[5] > y0 + 0.15).length; };
+  const s = busy(-1) < busy(1) ? -1 : 1;
+  if (ax) { const hx = pair ? x1 - 0.06 : x0 + 0.01; BB.box('door', hx, hx + 0.05, y0, y1 - 0.02, Math.min(zc, zc + s * (W - 0.04)), Math.max(zc, zc + s * (W - 0.04))); }
+  else { const hz = pair ? z1 - 0.06 : z0 + 0.01; BB.box('door', Math.min(xc, xc + s * (W - 0.04)), Math.max(xc, xc + s * (W - 0.04)), y0, y1 - 0.02, hz, hz + 0.05); } }
+for (const z of [13.6, 14.52]) { BB.box('oldwood', 7.0, 7.81, 0.88, 0.92, z, z + 0.06); for (const x of [7.05, 7.43, 7.77]) BB.box('oldwood', x - 0.02, x + 0.02, 0, 0.88, z + 0.01, z + 0.05); HB.push([7.0, 7.81, z, z + 0.06, 0, 0.92]); }
 B0.build(OLDG);
 
 // attic door in the sunk west gable (see BK above)
@@ -1271,7 +1293,7 @@ const BGRAV = (() => { const pa = groundGeo.attributes.position, idx = [];
 
 // walking in the new design: swim in the pond, cross the deck and the footbridge, never through the vault wall or the rill
 function raisedAt(x, z, b) { if (BACKON && (b ? b.onBB : BBON) && inR(BBR, x, z)) return bbY(x, z); if (inR(BRIDGE, x, z)) return bridgeY(x); if (inR(DECKR, x, z)) return DECKY; return null; }
-function surf(x, z, b) { if (!NEW) { if (BACKON && (b ? b.onBB : BBON) && inR(BBR, x, z)) return [bbY(x, z), 2]; return [wadeAt(x, z), 0]; } if (b && b.lv) return [b.lv === 1 ? RLX.y : b.lv === 2 ? VF : VF + clamp(b.st, 0, 1) * (RLX.y - VF), 3]; const r = raisedAt(x, z, b); if (r !== null) return [r, 2]; const g = wadeAt(x, z); return g < WL - 0.3 && pondD(x, z) < 0.3 ? [WL, 1] : [g, 0]; }
+function surf(x, z, b) { if (b && b.hf != null) return [b.hf, 3]; if (!NEW) { if (BACKON && (b ? b.onBB : BBON) && inR(BBR, x, z)) return [bbY(x, z), 2]; return [wadeAt(x, z), 0]; } if (b && b.lv) return [b.lv === 1 ? RLX.y : b.lv === 2 ? VF : VF + clamp(b.st, 0, 1) * (RLX.y - VF), 3]; const r = raisedAt(x, z, b); if (r !== null) return [r, 2]; const g = wadeAt(x, z); return g < WL - 0.3 && pondD(x, z) < 0.3 ? [WL, 1] : [g, 0]; }
 function newBlocked(x, z, rad) { return (rdist(x, z, FACE) < rad * 0.6 && !(z > VDOOR[0] + 0.08 && z < VDOOR[1] - 0.08 && hAt(x, z) < -3)) || (rdist(x, z, OBR) < rad && !(x < OBR[0] + 0.3 && z > WDOOR[0] + 0.1 && z < WDOOR[1] - 0.1))
   || rillNear(x, z)[0] < 0.32 + rad * 0.4 || Math.hypot(x - STOVE[0], z - STOVE[1]) < 0.15 + rad * 0.5 || Math.hypot(x - INTAKE[0], z - INTAKE[1]) < 0.9 + rad * 0.5; }
 // walking into, inside and out of the relax room, the vaults and the spiral stair (new design). b.lv: 0 outside, 1 relax room, 2 vaults, 3 on the stair (b.st 0 bottom .. 1 top)
@@ -1392,7 +1414,7 @@ const carSpot = (c, x, z) => (inPoly(x, z) || segDist(ROADP, x, z) < ROADW + 0.6
   && !TRUNKS.some(t => !t.hid && Math.hypot(x - t[0], z - t[1]) < t[2] + 0.3) && wallDist(x, z) > 0.3 && !CARS.some(o => o !== c && carDist(o, x, z) < 0.25) && !(NEW && newBlocked(x, z, 0.4)) && surf(x, z)[1] === 0;
 function carHits(c, x, z, yaw) { let n = 0; for (const [lx, lz] of [[-1, -1], [0, -1], [1, -1], [-1, -0.5], [1, -0.5], [-1, 0], [1, 0], [-1, 0.5], [1, 0.5], [-1, 1], [0, 1], [1, 1]]) { const q = toWorld(c, lx * c.hw, lz < 0 ? lz * c.f : lz * c.r, x, z, yaw); if (!carSpot(c, q[0], q[1])) n++; } return n; }
 function nearCar() { let best = null, bd = 1.7; for (const c of CARS) { const d = carDist(c, boar.x, boar.z); if (d < bd) { bd = d; best = c; } } return best; }
-function toggleCar() { if (car) return getOut(); const c = nearCar(); if (!c || (NEW && boar.lv) || surf(boar.x, boar.z)[1] === 1) return;
+function toggleCar() { if (car) return getOut(); const c = nearCar(); if (!c || (NEW && boar.lv) || boar.hf != null || surf(boar.x, boar.z)[1] === 1) return;
   car = c; c.speed = 0; c.g.add(boar.root); boar.root.scale.setScalar(0.8); for (const p of PIGS) c.g.add(p.root);
   boar.rollUntil = 0; boar.idle = 3; for (const p of PIGS) { p.rollUntil = 0; p.idle = 4; } camBefore = cam.tDist; cam.tDist = Math.max(cam.tDist, 9.5); cam.yaw = c.yaw; hideHint(); }
 function getOut(force) { const c = car; let spot = null;
@@ -1438,8 +1460,22 @@ function poseBoar(b, t, dt) {
   const f = 0.4 * b.scale, sl = surf(b.x - Math.sin(b.yaw) * f, b.z - Math.cos(b.yaw) * f, b)[0] - surf(b.x + Math.sin(b.yaw) * f, b.z + Math.cos(b.yaw) * f, b)[0];
   if (kind === 1) { b.root.position.set(b.x, WL - 0.5 * b.scale + Math.sin(t * 2.2 + b.scale * 7) * 0.025, b.z); b.root.rotation.set(-0.12, b.yaw, 0, 'YXZ'); b.head.rotation.x = -0.25; return; }
   b.root.position.set(b.x, g, b.z); b.root.rotation.set(kind === 2 ? 0 : Math.atan2(sl, 2 * f) * (1 - b.roll), b.yaw, 0, 'YXZ'); }
-function walkable(x, z, rad) { if (!inPoly(x, z) || x > TX1 - 6 || z > TZ1 - 6 || x < TX0 + 6 || z < TZ0 + 6) return false; for (const r of SOLIDS) if (rdist(x, z, r) < rad) return false; for (const t of TRUNKS) if (!t.hid && Math.hypot(x - t[0], z - t[1]) < t[2] + rad * 0.5) return false; if (NEW && newBlocked(x, z, rad)) return false; if (backBlocked(x, z, rad)) return false; for (const c of CARS) if (carDist(c, x, z) < rad * 0.8) return false; return true; }
-function moveTo(b, nx, nz, rad) { if (NEW && obMove(b, nx, nz, rad)) return; BBON = BACKON && (!!b.onBB || hAt(b.x, b.z) > 1.3); const ok = (x, z) => walkable(x, z, rad) && stepOK(b.x, b.z, x, z); if (ok(nx, nz)) { b.x = nx; b.z = nz; } else if (ok(nx, b.z)) b.x = nx; else if (ok(b.x, nz)) b.z = nz; b.onBB = BBON && inR(BBR, b.x, b.z); BBON = !!boar.onBB; }
+function walkable(x, z, rad, skipH) { if (!inPoly(x, z) || x > TX1 - 6 || z > TZ1 - 6 || x < TX0 + 6 || z < TZ0 + 6) return false; for (let i = 0; i < SOLIDS.length; i++) if (!(skipH && i < 3) && rdist(x, z, SOLIDS[i]) < rad) return false; for (const t of TRUNKS) if (!t.hid && Math.hypot(x - t[0], z - t[1]) < t[2] + rad * 0.5) return false; if (NEW && newBlocked(x, z, rad)) return false; if (backBlocked(x, z, rad)) return false; for (const c of CARS) if (carDist(c, x, z) < rad * 0.8) return false; return true; }
+// in and around the house (b.hf: the floor the body stands on, null outside): walls block, floors carry, 40 cm up or down at a step
+const HSTEP = 0.4, HM = 0.6;
+function hHits(x, z, f, r) { for (const b of HB) if (x + r > b[0] && x - r < b[1] && z + r > b[2] && z - r < b[3] && b[5] > f + HSTEP && b[4] < f + 0.95) return true; return false; }
+function hGround(x, z, f, r) { let g = -9; for (const b of HB) if (x + r > b[0] && x - r < b[1] && z + r > b[2] && z - r < b[3] && b[5] <= f + HSTEP && b[5] > g) g = b[5]; return g; }
+function houseMove(b, nx, nz, rad) {
+  if (b.hf == null && !inFP(nx, nz, HM)) return false;
+  const f = b.hf != null ? b.hf : surf(b.x, b.z)[0], r = rad * 0.55;
+  for (const [x, z] of [[nx, nz], [nx, b.z], [b.x, nz]]) {
+    if (!inFP(x, z, HM)) { if (Math.abs(surf(x, z)[0] - f) < HSTEP && walkable(x, z, rad)) { b.hf = null; b.x = x; b.z = z; return true; } continue; }
+    if (hHits(x, z, f, r)) continue;
+    let g = hGround(x, z, f, r); if (!inFP(x, z)) { if (!walkable(x, z, rad * 0.5, true)) continue; g = Math.max(g, surf(x, z)[0]); }
+    if (g < f - HSTEP) continue;
+    b.x = x; b.z = z; b.hf = g; return true; }
+  return true; }
+function moveTo(b, nx, nz, rad) { if (houseMove(b, nx, nz, rad)) return; if (NEW && obMove(b, nx, nz, rad)) return; BBON = BACKON && (!!b.onBB || hAt(b.x, b.z) > 1.3); const ok = (x, z) => walkable(x, z, rad) && stepOK(b.x, b.z, x, z); if (ok(nx, nz)) { b.x = nx; b.z = nz; } else if (ok(nx, b.z)) b.x = nx; else if (ok(b.x, nz)) b.z = nz; b.onBB = BBON && inR(BBR, b.x, b.z); BBON = !!boar.onBB; }
 const turnTo = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * k; };
 
 // ------------------------------------------------------------------ post process (one pass: filter, contact shade, outlines, paper)
@@ -1726,20 +1762,20 @@ function frame(now) {
     boar.yaw = turnTo(boar.yaw, Math.atan2(-mx, -mz), 1 - Math.exp(-dt * 9)); moveTo(boar, boar.x + mx * sp * dt, boar.z + mz * sp * dt, 0.42); }
   boar.speed = sp; poseBoar(boar, time, dt);
   if (car) ride(time, dt); else for (const p of PIGS) { if (boar.rollUntil && !p.rollUntil && p.speed < 0.1 && p.idle > 0.6) p.rollUntil = boar.rollUntil + 0.25 * p.pi; const tx = boar.x + Math.sin(boar.yaw) * p.off[1] + Math.cos(boar.yaw) * p.off[0], tz = boar.z + Math.cos(boar.yaw) * p.off[1] - Math.sin(boar.yaw) * p.off[0], dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
-    if (NEW && (p.lv || 0) !== (boar.lv || 0) && d > 1.2) { p.lv = boar.lv; p.st = boar.st; p.sa = boar.sa; p.x = boar.x; p.z = boar.z; }     // the piglets follow indoors
+    if (d > 1.2 && ((NEW && (p.lv || 0) !== (boar.lv || 0)) || (p.hf == null) !== (boar.hf == null) || (p.hf != null && (Math.abs(p.hf - boar.hf) > 0.45 || d > 3.5)))) { p.lv = boar.lv; p.st = boar.st; p.sa = boar.sa; p.hf = boar.hf; p.x = boar.x; p.z = boar.z; }     // the piglets follow indoors
     if (d > 0.25) { const v = Math.min(6.5, d * 2.6); p.speed = v; p.yaw = turnTo(p.yaw, Math.atan2(-dx, -dz), 1 - Math.exp(-dt * 10)); moveTo(p, p.x + dx / d * v * dt, p.z + dz / d * v * dt, 0.18); } else p.speed = 0; poseBoar(p, time, dt); }
   carUI();
   // camera
   cam.dist += (cam.tDist - cam.dist) * (1 - Math.exp(-dt * 6)); { const zl = cam.tDist < 14 ? 'Zoom out' : 'Zoom in'; if (bZoom.textContent !== zl) bZoom.textContent = zl; }
   // indoors (new design: relax room, stair, vaults) the view is first person, through the jabalí's eyes: drag to look round, the stick walks where you look
-  const IN = NEW && boar.lv && !car, ty = Math.max(surf(boar.x, boar.z)[0], hAt(boar.x, boar.z)) + 0.55 + cam.dist * 0.035;
+  const IN = !car && ((NEW && boar.lv) || (boar.hf != null && inFP(boar.x, boar.z))), ty = Math.max(surf(boar.x, boar.z)[0], hAt(boar.x, boar.z)) + 0.55 + cam.dist * 0.035;
   { const fw = IN ? FOV0 + 18 : FOV0, nr = IN ? 0.05 : 0.25; if (Math.abs(camera.fov - fw) > 0.05 || camera.near !== nr) { camera.fov += (fw - camera.fov) * (1 - Math.exp(-dt * 5)); camera.near = nr; camera.updateProjectionMatrix();
     postMat.uniforms.near.value = nr; postMat.uniforms.tanH.value = Math.tan(camera.fov * Math.PI / 360); } }
   boar.root.visible = !IN;
   if (IN !== fpOn) { fpOn = IN; const g = GLASSM = M('glass'); g.transparent = IN; g.opacity = IN ? 0.16 : 1; g.depthWrite = !IN; g.needsUpdate = true; }     // windows are see-through from inside
-  if (IN) { const ey = surf(boar.x, boar.z, boar)[0] + 0.95 * boar.scale, lp = clamp(cam.pitch * 0.8 - 0.12, -0.5, 0.75);
+  if (IN) { const e0 = surf(boar.x, boar.z, boar)[0] + 0.95 * boar.scale; cam.ey = cam.ey == null || Math.abs(cam.ey - e0) > 1.5 ? e0 : cam.ey + (e0 - cam.ey) * (1 - Math.exp(-dt * 12)); const ey = cam.ey, lp = clamp(cam.pitch * 0.8 - 0.12, -0.5, 0.75);
     camera.position.set(boar.x, ey, boar.z); camera.lookAt(boar.x - Math.sin(cam.yaw) * Math.cos(lp), ey - Math.sin(lp), boar.z - Math.cos(cam.yaw) * Math.cos(lp)); }
-  else { const cp = Math.cos(cam.pitch), dir = _p.set(Math.sin(cam.yaw) * cp, Math.sin(cam.pitch), Math.cos(cam.yaw) * cp);
+  else { cam.ey = null; const cp = Math.cos(cam.pitch), dir = _p.set(Math.sin(cam.yaw) * cp, Math.sin(cam.pitch), Math.cos(cam.yaw) * cp);
     let k = 1; for (; k > 0.12; k -= 0.06) if (!insideEnv(boar.x + dir.x * cam.dist * k, boar.z + dir.z * cam.dist * k)) break;
     camera.position.set(boar.x + dir.x * cam.dist * k, ty + dir.y * cam.dist * k, boar.z + dir.z * cam.dist * k);
     const cg = (camera.position.x > TX0 && camera.position.x < TX1 && camera.position.z > TZ0 && camera.position.z < TZ1 ? hAt(camera.position.x, camera.position.z) : farH(camera.position.x, camera.position.z) + 1.5) + 0.85; if (camera.position.y < cg) camera.position.y = cg;
