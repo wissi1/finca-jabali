@@ -1791,6 +1791,7 @@ function resize() { const w = innerWidth, h = innerHeight, k = Math.min(devicePi
   renderer.setPixelRatio(1); renderer.setSize(RW, RH, false); rtMain.setSize(RW, RH); rtGeo.setSize(RW, RH); camera.aspect = w / h; camera.updateProjectionMatrix();
   const u = postMat.uniforms; u.px.value.set(1 / RW, 1 / RH); u.aspect.value = camera.aspect; u.tanH.value = Math.tan(camera.fov * Math.PI / 360); if (LIB.on) LIB.mod.resize(); }
 addEventListener('resize', resize);
+{ const g = GLASSM = M('glass'); g.transparent = true; g.opacity = 0.32; g.depthWrite = false; }
 const insideEnv = (x, z) => D.envs.some(e => x > e[0] - 0.4 && x < e[1] + 0.4 && z > e[2] - 0.4 && z < e[3] + 0.4);
 function frame(now) {
   requestAnimationFrame(frame);
@@ -1815,7 +1816,7 @@ function frame(now) {
   { const fw = IN ? FOV0 + 18 : FOV0, nr = IN ? 0.05 : 0.25; if (Math.abs(camera.fov - fw) > 0.05 || camera.near !== nr) { camera.fov += (fw - camera.fov) * (1 - Math.exp(-dt * 5)); camera.near = nr; camera.updateProjectionMatrix();
     postMat.uniforms.near.value = nr; postMat.uniforms.tanH.value = Math.tan(camera.fov * Math.PI / 360); } }
   boar.root.visible = !IN;
-  if (IN !== fpOn) { fpOn = IN; const g = GLASSM = M('glass'); g.transparent = IN; g.opacity = IN ? 0.16 : 1; g.depthWrite = !IN; g.needsUpdate = true; }     // windows are see-through from inside
+  if (IN !== fpOn) { fpOn = IN; const g = GLASSM = M('glass'); g.opacity = IN ? 0.16 : 0.32; }     // windows are see-through, more so from inside
   if (IN) { const e0 = surf(boar.x, boar.z, boar)[0] + 0.95 * boar.scale; cam.ey = cam.ey == null || Math.abs(cam.ey - e0) > 1.5 ? e0 : cam.ey + (e0 - cam.ey) * (1 - Math.exp(-dt * 12)); const ey = cam.ey, lp = clamp(cam.pitch * 0.8 - 0.12, -0.5, 0.75);
     camera.position.set(boar.x, ey, boar.z); camera.lookAt(boar.x - Math.sin(cam.yaw) * Math.cos(lp), ey - Math.sin(lp), boar.z - Math.cos(cam.yaw) * Math.cos(lp)); }
   else { cam.ey = null; const cp = Math.cos(cam.pitch), dir = _p.set(Math.sin(cam.yaw) * cp, Math.sin(cam.pitch), Math.cos(cam.yaw) * cp);
@@ -1833,7 +1834,7 @@ function frame(now) {
   // draw: colour pass, geometry pass, composite
   if (LIB.on) LIB.mod.frame(time, dt); else {
   renderer.shadowMap.autoUpdate = true; camera.layers.set(0); renderer.setRenderTarget(rtMain); renderer.setClearColor(0x000000, 1); renderer.clear(); renderer.render(scene, camera);
-  renderer.shadowMap.autoUpdate = false; for (const o of GEO) { o.mesh.material = o.gm; if (fpOn && o.mat === GLASSM) o.mesh.visible = false; } camera.layers.set(1); renderer.setRenderTarget(rtGeo); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, camera);
+  renderer.shadowMap.autoUpdate = false; for (const o of GEO) { o.mesh.material = o.gm; if (o.mat === GLASSM) o.mesh.visible = false; } camera.layers.set(1); renderer.setRenderTarget(rtGeo); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, camera);
   for (const o of GEO) { o.mesh.material = o.mat; if (o.mat === GLASSM) o.mesh.visible = true; } camera.layers.set(0);
   renderer.setRenderTarget(null); renderer.render(postScene, postCam); }
   // adaptive resolution
