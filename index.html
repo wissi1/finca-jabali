@@ -376,11 +376,18 @@ class Builder {
 
 // ------------------------------------------------------------------ renderer, scene, lights
 const canvas = $('#c');
+// LITE: a phone or tablet (touch only). It draws fewer pixels, a smaller shadow map and a cheaper picture filter, and the library
+// builds its scene lighter (library.js). ?q=lite or ?q=full in the address forces one or the other.
+const QLT = new URLSearchParams(location.search).get('q');
+const LITE = QLT ? QLT === 'lite' : (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+// SOFT: the distance blur. What lies well behind the jabalí is blurred a little (from / to in metres, radius in pixels), and the
+// drawn lines fade there: leaves, blades and lines thinner than a pixel become a soft tone and do not flicker.
+const SOFT = { from: 31, to: 93, radius: LITE ? 1.8 : 1.6 };
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.NoToneMapping;
 const scene = new THREE.Scene(); scene.fog = new THREE.Fog('#fff', 100, 3000);
 const camera = new THREE.PerspectiveCamera(46, 1, 0.25, 7000);
-const sun = new THREE.DirectionalLight('#fff', 3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+const sun = new THREE.DirectionalLight('#fff', 3); sun.castShadow = true; sun.shadow.mapSize.set(LITE ? 1024 : 2048, LITE ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -52, right: 52, top: 52, bottom: -52, near: 1, far: 320 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.05; sun.shadow.camera.updateProjectionMatrix();
 scene.add(sun, sun.target);
 const hemi = new THREE.HemisphereLight('#fff', '#fff', 1.5); scene.add(hemi);
@@ -596,8 +603,10 @@ const SOLIDS = D.envs.map(e => [e[0], e[1], e[2], e[3]]), SOLIDS0 = SOLIDS;     
   SOLIDS.push([tx - 0.5, tx + 0.5, tz - 1.0, tz + 1.0]); }
 // washing line with wetsuits
 const LINE = { a: [HX - 1.6, 0, HZ + 2.9], b: [HX - 7.4, 0, HZ + 4.9] };
-{ for (const p of [LINE.a, LINE.b]) { p[1] = hAt(p[0], p[2]); B.cyl('oldwood', [p[0], p[1] - 0.2, p[2]], [p[0], p[1] + 2.15, p[2]], 0.045, 0.04, 6); }
+{ for (const p of [LINE.a, LINE.b]) p[1] = hAt(p[0], p[2]);
   const dx = LINE.b[0] - LINE.a[0], dz = LINE.b[2] - LINE.a[2], l = Math.hypot(dx, dz), nx = -dz / l * 0.35, nz = dx / l * 0.35; LINE.top = Math.max(LINE.a[1], LINE.b[1]) + 2.1;
+  // the line hangs level, a man's reach above the higher foot: the post on the lower ground is as much longer as the ground falls
+  for (const p of [LINE.a, LINE.b]) { const tall = LINE.top - p[1] > 2.6; B.cyl('oldwood', [p[0], p[1] - 0.2, p[2]], [p[0], LINE.top + 0.05, p[2]], tall ? 0.06 : 0.045, 0.04, 6); }
   for (const p of [LINE.a, LINE.b]) B.cyl('oldwood', [p[0] - nx, LINE.top, p[2] - nz], [p[0] + nx, LINE.top, p[2] + nz], 0.03, 0.03, 5);
   B.cyl('dark', [LINE.a[0], LINE.top + 0.02, LINE.a[2]], [LINE.b[0], LINE.top + 0.02, LINE.b[2]], 0.008, 0.008, 4); }
 // dance deck with a sail
@@ -1507,12 +1516,12 @@ let RW = 2, RH = 2;
 const rtMain = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(2, 2) });
 const rtGeo = new THREE.WebGLRenderTarget(2, 2, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(2, 2) });
 const srgb = hex => { const n = parseInt(hex.slice(1), 16); return V3((n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255); };
-const postMat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false,
+const postMat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, defines: { KW: LITE ? 2 : 3, SOFT_TAPS: LITE ? 4 : 8 },
   uniforms: { tC: { value: rtMain.texture }, tD: { value: rtMain.depthTexture }, tG: { value: rtGeo.texture }, tGD: { value: rtGeo.depthTexture }, px: { value: new THREE.Vector2() }, near: { value: 0.25 }, far: { value: 7000 }, tanH: { value: 1 }, aspect: { value: 1 },
-    mode: { value: 0 }, inkCol: { value: V3() }, paperCol: { value: V3() }, aoCol: { value: V3() }, lineA: { value: 1 }, lineW: { value: 1 }, aoA: { value: 0 }, grain: { value: 0 }, vig: { value: 0 } },
+    soft: { value: new THREE.Vector3(SOFT.from, SOFT.to, SOFT.radius) }, lineFar: { value: 0.6 }, mode: { value: 0 }, inkCol: { value: V3() }, paperCol: { value: V3() }, aoCol: { value: V3() }, lineA: { value: 1 }, lineW: { value: 1 }, aoA: { value: 0 }, grain: { value: 0 }, vig: { value: 0 } },
   vertexShader: `varying vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
   fragmentShader: `precision highp float;
-    uniform sampler2D tC, tD, tG, tGD; uniform vec2 px; uniform float near, far, tanH, aspect, lineA, lineW, aoA, grain, vig; uniform int mode; uniform vec3 inkCol, paperCol, aoCol; varying vec2 vUv;
+    uniform sampler2D tC, tD, tG, tGD; uniform vec2 px; uniform float near, far, tanH, aspect, lineA, lineW, aoA, grain, vig, lineFar; uniform vec3 soft; uniform int mode; uniform vec3 inkCol, paperCol, aoCol; varying vec2 vUv;
     float lin(float d){ float z = d * 2.0 - 1.0; return 2.0 * near * far / (far + near - z * (far - near)); }
     float gd(vec2 uv){ return lin(texture2D(tGD, uv).x); }
     vec3 vpos(vec2 uv, float d){ return vec3((uv * 2.0 - 1.0) * vec2(tanH * aspect, tanH) * d, -d); }
@@ -1520,15 +1529,26 @@ const postMat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false,
     float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
     vec3 toS(vec3 c){ c = clamp(c, 0.0, 1.0); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
     vec3 kuw(vec2 uv){ vec3 m0 = vec3(0.0), m1 = vec3(0.0), m2 = vec3(0.0), m3 = vec3(0.0), s0 = vec3(0.0), s1 = vec3(0.0), s2 = vec3(0.0), s3 = vec3(0.0);
-      for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) { vec2 o = vec2(float(i), float(j)) * 2.0 * px; vec3 c;
+      for (int i = 0; i < KW; i++) for (int j = 0; j < KW; j++) { vec2 o = vec2(float(i), float(j)) * (4.0 / float(KW - 1)) * px; vec3 c;
         c = texture2D(tC, uv + o * vec2(-1.0, -1.0)).rgb; m0 += c; s0 += c * c; c = texture2D(tC, uv + o * vec2(1.0, -1.0)).rgb; m1 += c; s1 += c * c;
         c = texture2D(tC, uv + o * vec2(-1.0, 1.0)).rgb; m2 += c; s2 += c * c; c = texture2D(tC, uv + o).rgb; m3 += c; s3 += c * c; }
-      m0 /= 9.0; m1 /= 9.0; m2 /= 9.0; m3 /= 9.0; float v0 = dot(s0 / 9.0 - m0 * m0, vec3(1.0)), v1 = dot(s1 / 9.0 - m1 * m1, vec3(1.0)), v2 = dot(s2 / 9.0 - m2 * m2, vec3(1.0)), v3 = dot(s3 / 9.0 - m3 * m3, vec3(1.0));
+      float kn = float(KW * KW); m0 /= kn; m1 /= kn; m2 /= kn; m3 /= kn; float v0 = dot(s0 / kn - m0 * m0, vec3(1.0)), v1 = dot(s1 / kn - m1 * m1, vec3(1.0)), v2 = dot(s2 / kn - m2 * m2, vec3(1.0)), v3 = dot(s3 / kn - m3 * m3, vec3(1.0));
       float w0 = 1.0 / pow(1e-5 + max(v0, 0.0), 2.0), w1 = 1.0 / pow(1e-5 + max(v1, 0.0), 2.0), w2 = 1.0 / pow(1e-5 + max(v2, 0.0), 2.0), w3 = 1.0 / pow(1e-5 + max(v3, 0.0), 2.0); return (m0 * w0 + m1 * w1 + m2 * w2 + m3 * w3) / (w0 + w1 + w2 + w3); }
+    // the distance blur: far things soften; a near thing beside a far one takes no part, it would smear into the distance
+    float sf(vec2 u){ return smoothstep(soft.x, soft.y, lin(texture2D(tD, u).x)); }
+    vec3 softc(vec2 uv){ vec3 c = texture2D(tC, uv).rgb; float s = sf(uv); if (s < 0.02) return c; float w = 1.0; vec2 r = px * soft.z * s;
+      for (int i = 0; i < SOFT_TAPS; i++) { float a = (float(i) + 0.5) * 6.2832 / float(SOFT_TAPS);
+        #if SOFT_TAPS > 4
+          float reach = i - (i / 2) * 2 == 0 ? 1.0 : 0.55;
+        #else
+          float reach = 0.8;
+        #endif
+        vec2 u = uv + vec2(cos(a), sin(a)) * r * reach; float k = sf(u); c += texture2D(tC, u).rgb * k; w += k; }
+      return c / w; }
     void main(){
       vec2 uv = vUv, sc = vUv * vec2(aspect, 1.0);
       if (mode == 2) uv += (vec2(vn(sc * 22.0), vn(sc * 22.0 + 7.3)) - 0.5) * px * 5.0;
-      vec3 col = mode == 2 ? kuw(uv) : texture2D(tC, uv).rgb;
+      vec3 col = mode == 2 ? kuw(uv) : softc(uv);
       vec4 g0 = texture2D(tG, uv); float d0 = gd(uv); vec3 n0 = g0.xyz * 2.0 - 1.0;
       // contact shading from the geometry pass
       if (aoA > 0.0 && g0.a > 0.0) { vec3 p = vpos(uv, d0); float occ = 0.0, rad = 0.6;
@@ -1543,7 +1563,7 @@ const postMat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false,
         float eN = smoothstep(0.3, 0.8, 4.0 - dot(n0, gA.xyz * 2.0 - 1.0) - dot(n0, gB.xyz * 2.0 - 1.0) - dot(n0, gC.xyz * 2.0 - 1.0) - dot(n0, gD.xyz * 2.0 - 1.0)) * step(0.001, min(min(g0.a, gA.a), min(min(gB.a, gC.a), gD.a)));
         float eI = step(0.002, abs(gA.a - g0.a) + abs(gB.a - g0.a) + abs(gC.a - g0.a) + abs(gD.a - g0.a));
         float e = max(max(eD, eN), eI); float dmin = min(min(min(dA, dB), min(dC, dD)), d0), dm = lin(texture2D(tD, uv).x);
-        e *= step(dmin * 0.985 - 0.06, dm); e *= 1.0 - 0.6 * smoothstep(300.0, 2500.0, dmin);
+        e *= step(dmin * 0.985 - 0.06, dm); e *= 1.0 - 0.6 * smoothstep(300.0, 2500.0, dmin); e *= 1.0 - lineFar * smoothstep(soft.x, soft.y, dmin);
         if (mode == 2) e *= 0.55 + 0.6 * vn(sc * 160.0);
         col = mix(col, inkCol, clamp(e * lineA, 0.0, 1.0)); }
       // paper
@@ -1564,7 +1584,7 @@ let LOOK = { s: 0, d: 'auto' };
 // finished ones. So a timelapse plays in the Simple look (from Realistic: Painted), and TLLOOK is the look to come back to.
 let TLLOOK = null;
 const inTL = () => document.body.classList.contains('tl');
-const detailOf = L => L.d === 'auto' ? (L.s === 3 ? 'fine' : 'simple') : L.d;
+const detailOf = L => L.d === 'auto' ? (L.s === 3 && !LITE ? 'fine' : 'simple') : L.d;      // on a phone Auto is Simple in every style: Detailed is there to choose, and built lighter
 function writeHash() { const L = TLLOOK || LOOK, d = L.d === 'auto' ? '' : '.' + L.d; try { history.replaceState(null, '', '#' + (L.s === 3 ? 'real' : ['ink', 'soft', 'painted'][TLLOOK ? L.s : SI]) + d + projHash()); } catch (e) {} }
 function showLook() {
   document.querySelectorAll('#styles button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.s === LOOK.s)));
@@ -1805,16 +1825,19 @@ addEventListener('keydown', e => { if (e.key === 'Escape') { if (TL.on) tlClose(
 canvas.addEventListener('pointerdown', () => listOpen(false));
 
 // ------------------------------------------------------------------ frame
-let scale = 1, fpsT = 0, fpsN = 0, lastT = performance.now(), time = 0;
-function resize() { const w = innerWidth, h = innerHeight, k = Math.min(devicePixelRatio || 1, Math.sqrt(1.25e6 / (w * h))) * scale; FOV0 = camera.fov = w < h ? 64 : 46; RW = Math.max(2, Math.round(w * k)); RH = Math.max(2, Math.round(h * k));
+let scale = 1, fpsT = 0, fpsN = 0, lastT = performance.now(), time = 0, sizeDirty = false, upAt = 0, upWait = 5;
+const PXMAX = LITE ? 0.72e6 : 1.25e6;      // the most pixels drawn, whatever the screen has
+function resize() { const w = innerWidth, h = innerHeight, k = Math.min(devicePixelRatio || 1, Math.sqrt(PXMAX / (w * h))) * scale; FOV0 = camera.fov = w < h ? 64 : 46; RW = Math.max(2, Math.round(w * k)); RH = Math.max(2, Math.round(h * k));
   renderer.setPixelRatio(1); renderer.setSize(RW, RH, false); rtMain.setSize(RW, RH); rtGeo.setSize(RW, RH); camera.aspect = w / h; camera.updateProjectionMatrix();
   const u = postMat.uniforms; u.px.value.set(1 / RW, 1 / RH); u.aspect.value = camera.aspect; u.tanH.value = Math.tan(camera.fov * Math.PI / 360); if (LIB.on) LIB.mod.resize(); }
-addEventListener('resize', resize);
+addEventListener('resize', () => { sizeDirty = true; });      // sized at the start of the next frame, see frame()
 { const g = GLASSM = M('glass'); g.transparent = true; g.opacity = 0.32; g.depthWrite = false; }
 const insideEnv = (x, z) => D.envs.some(e => x > e[0] - 0.4 && x < e[1] + 0.4 && z > e[2] - 0.4 && z < e[3] + 0.4);
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now; time += dt;
+  // a new size is set here, before the frame is drawn: a canvas that changes size after its frame was drawn shows empty until the next
+  if (sizeDirty) { sizeDirty = false; resize(); }
   // move
   if (!car) { const lx = Math.abs(lookV[0]) > 0.12 ? lookV[0] * Math.abs(lookV[0]) * 1.3 : 0, ly = Math.abs(lookV[1]) > 0.12 ? lookV[1] * Math.abs(lookV[1]) * 1.3 : 0;     // arrow keys (desktop) or the right stick (touch) move the view: turn, look up / down
     const kt = (keys.has('arrowright') ? 1 : 0) - (keys.has('arrowleft') ? 1 : 0) + lx, kp = (keys.has('arrowdown') ? 1 : 0) - (keys.has('arrowup') ? 1 : 0) + ly;
@@ -1845,7 +1868,13 @@ function frame(now) {
     camera.lookAt(boar.x, ty + 0.25, boar.z); }
   if (TL.on) { boar.root.visible = true; tlFrame(dt); }
   sky.position.copy(camera.position);
-  const S = LIB.sty || STY[SI], SD = TL.on ? tlSun(S) : S.sun, sx = Math.round((TL.on ? TL.c[0] : boar.x) / 2) * 2, sz = Math.round((TL.on ? TL.c[2] : boar.z) / 2) * 2; sun.target.position.set(sx, hAt(sx, sz), sz); sun.position.set(sx + SD[0] * 150, hAt(sx, sz) + SD[1] * 150, sz + SD[2] * 150);
+  // the shadow map follows the jabalí in whole texels of itself, so the shadows' edges keep still while it walks
+  const S = LIB.sty || STY[SI], SD = TL.on ? tlSun(S) : S.sun; { const cx = TL.on ? TL.c[0] : boar.x, cz = TL.on ? TL.c[2] : boar.z, cy = hAt(Math.round(cx / 2) * 2, Math.round(cz / 2) * 2);
+    const zl = Math.hypot(SD[0], SD[1], SD[2]), zx = SD[0] / zl, zy = SD[1] / zl, zz = SD[2] / zl, xl = Math.hypot(zx, zz) || 1, ax = zz / xl, az = -zx / xl, bx = zy * az, by = zz * ax - zx * az, bz = -zy * ax;
+    const tex = 104 / sun.shadow.mapSize.x, a = cx * ax + cz * az, b = cx * bx + cy * by + cz * bz, da = Math.round(a / tex) * tex - a, db = Math.round(b / tex) * tex - b;
+    const tx = cx + ax * da + bx * db, ty = cy + by * db, tz = cz + az * da + bz * db; sun.target.position.set(tx, ty, tz); sun.position.set(tx + SD[0] * 150, ty + SD[1] * 150, tz + SD[2] * 150); }
+  // the distance blur starts well behind what is looked at
+  SOFT.from = (IN ? 4 : cam.dist) + 16; SOFT.to = SOFT.from + 62; postMat.uniforms.soft.value.set(SOFT.from, SOFT.to, SOFT.radius);
   // life
   grassU.uTime.value = time; grassU.uBoar.value.set(boar.x, 0, boar.z); waterMat.uniforms.uTime.value = time; pondMat.uniforms.uTime.value = time;
   swayFoliage(time); moveClouds(time); moveSmoke(time); moveGulls(time); if (NEW) { moveSmoke2(time); moveSpray(time); }
@@ -1857,11 +1886,14 @@ function frame(now) {
   for (const o of GEO) { o.mesh.material = o.mat; if (o.mat === GLASSM) o.mesh.visible = true; } camera.layers.set(0);
   renderer.setRenderTarget(null); renderer.render(postScene, postCam); }
   // adaptive resolution
-  fpsN++; fpsT += dt; if (fpsT > 1.2) { const fps = fpsN / fpsT; fpsN = 0; fpsT = 0; if (time > 4) { if (fps < 26 && scale > 0.5) { scale *= 0.86; resize(); } else if (fps > 52 && scale < 1) { scale = Math.min(1, scale * 1.1); resize(); } } }
+  // slow frames: fewer pixels. Faster again only after a wait that doubles each time it had to step down, so it settles and does not go up and down
+  fpsN++; fpsT += dt; if (fpsT > 1.2) { const fps = fpsN / fpsT; fpsN = 0; fpsT = 0; if (time > 4 && !document.body.classList.contains('busy')) {
+    if (fps < 27 && scale > 0.5) { scale = Math.max(0.5, scale * 0.86); sizeDirty = true; upWait = Math.min(120, upWait * 2); upAt = time + upWait; }
+    else if (fps > 52 && scale < 1 && time > upAt) { scale = Math.min(1, scale * 1.1); sizeDirty = true; upAt = time + 6; } } }
 }
 const hp = location.hash.slice(1).split('-'), hq = hp[0].split('.'), hs = ['ink', 'soft', 'painted', 'real'].indexOf(hq[0]);
 LOOK.s = Math.max(hs, 0); applyStyle(hs < 0 ? 0 : Math.min(hs, 2)); if (hs === 3 || hq[1]) setLook(hs < 0 ? 0 : hs, ['simple', 'fine'].includes(hq[1]) ? hq[1] : 'auto'); if (hp[1]) setProj(hp[1] === 'new' || hp[1] === 'sauna', hp[1] === 'new' || hp[1] === 'back'); resize(); moveClouds(0); moveSmoke(0);
-globalThis.WT = { THREE, scene, world, camera, renderer, sun, hemi, sky, cloudMesh, LIB, HOUSEG, OLDG, NEWG, OLDBK, BACKG, resize, boar, cam, setProj, setLook, BUSHES, FOL, EUCG, EUCS, get NEW() { return NEW; }, get BACKON() { return BACKON; } };
+globalThis.WT = { THREE, scene, world, camera, renderer, sun, hemi, sky, cloudMesh, LIB, LITE, SOFT, HOUSEG, OLDG, NEWG, OLDBK, BACKG, resize, boar, cam, setProj, setLook, BUSHES, FOL, EUCG, EUCS, get NEW() { return NEW; }, get BACKON() { return BACKON; } };
 $('#load').remove(); requestAnimationFrame(frame);
 </script>
 </body>

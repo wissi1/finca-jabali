@@ -9,6 +9,10 @@
 // In Detailed the trees are the library's too: eucalyptus of different shapes where the walkthrough's eucalyptus and pines stand,
 // with leaves that fall and stay.
 // The scene is drawn with the library's renderers: realisticRendering in Realistic, drawnRendering and outlines in the drawn styles.
+//
+// On a phone or tablet (W.LITE) the same scene is built lighter: a thinner meadow, trees that change to their far form sooner
+// and carry fewer leaves, fewer flowers, no ambient occlusion and a smaller, less blurred shadow map. Both renderers blur the
+// distance a little (W.SOFT, which follows the camera), so that far leaves and blades do not flicker.
 import * as THREE from 'three';
 import {
   build, defaults, createMaterials, realisticRendering, drawnRendering, addOutlines, STYLES, PAL, Builder, isFine,
@@ -22,11 +26,11 @@ const HOUSE_GROUND = [-6, 25, 4, 28];
 // Flower patches where the walkthrough's round bushes stand (the bushes give way in library mode): a mix of the library's
 // wildflowers with a few ferns and dock leaves; where the bush was gorse, mostly yellow. [kind, share in a gorse patch, share elsewhere]
 const PATCH = [['buttercup', 0.6, 0.22], ['daisy', 0.12, 0.32], ['knapweed', 0.14, 0.26], ['umbel', 0.06, 0.12], ['dock', 0.04, 0.04], ['fern', 0.04, 0.04]];
-function flowerPatches(mats, W, heightAt) {
+function flowerPatches(mats, W, heightAt, share = 1) {
   const { rnd, R } = makeRng(4243), places = Object.fromEntries(PATCH.map(([k]) => [k, []]));
   for (const b of W.BUSHES) {
     if (W.NEW && W.FOL.slice(b.f0, b.f1).some(f => f.hidNew)) continue;      // the new design dug that ground away
-    const n = Math.round(R(90, 130)), rad = R(1.1, 1.6);
+    const n = Math.round(R(90, 130) * share), rad = R(1.1, 1.6);
     for (let i = 0; i < n; i++) {
       let u = rnd(), kind = PATCH[PATCH.length - 1][0];
       for (const [k, g, o] of PATCH) { u -= b.gorse ? g : o; if (u < 0) { kind = k; break; } }
@@ -43,7 +47,7 @@ function flowerPatches(mats, W, heightAt) {
 
 /** The part of the finca the library builds, in the walkthrough's coordinates (the site's). */
 function buildSite(mats, detail, NEW, W) {
-  const G = new THREE.Group(), ups = [], O = SITE_ORIGIN, fine = isFine(mats, detail);
+  const G = new THREE.Group(), ups = [], O = SITE_ORIGIN, fine = isFine(mats, detail), lite = !!W.LITE;
   G.name = 'library';
   const inSite = o => { const w = new THREE.Group(); w.position.set(O[0], 0, O[1]); w.add(o); G.add(w); if (o.userData.update) ups.push(o.userData.update); return o; };
   const design = NEW ? 'new' : 'today', heightAt = NEW ? hAtNew : hAt;
@@ -64,12 +68,12 @@ function buildSite(mats, detail, NEW, W) {
   const eucs = fine ? W.EUCS.filter(e => !e.trunk.hid).map(e => ({ x: e.x, z: e.z, s: 0.82 + (e.H - 12) / 7 * 0.32 })) : [];
   const bare = (x, z) => { for (const e of eucs) { const d = Math.hypot(e.x - x, e.z - z); if (d < 3.2) return Math.abs(Math.sin(x * 127.1 + z * 311.7) * 43758.5453) % 1 > 0.08 + 0.92 * Math.pow(d / 3.2, 1.6); } return false; };
   const region = [TX0, TX1, TZ0, TZ1], pk = NEW ? pondMeadowKeep(stones) : null, keep = eucs.length ? (x, z) => (!pk || pk(x, z)) && !bare(x, z) : pk;
-  const grass = fine ? meadow(mats, { region, density: 1, seed: 1, keep, heightAt, wet: NEW ? pondWet : null, stones })
-    : grassTufts(mats, { centre: [12, 20], radius: 47, density: 0.5, seed: 1, region, keep, heightAt });
+  const grass = fine ? meadow(mats, { region, density: lite ? 0.55 : 1, budget: lite ? 70000 : 150000, seed: 1, keep, heightAt, wet: NEW ? pondWet : null, stones })
+    : grassTufts(mats, { centre: [12, 20], radius: 47, density: lite ? 0.35 : 0.5, seed: 1, region, keep, heightAt });
   G.add(grass); ups.push(grass.userData.update);
-  const fl = flowerPatches(mats, W, heightAt); G.add(fl); ups.push(fl.userData.update);
+  const fl = flowerPatches(mats, W, heightAt, lite ? 0.55 : 1); G.add(fl); ups.push(fl.userData.update);
   if (fine) {
-    const wood = eucalyptusForest(mats, eucs, { groundAt: heightAt, swap: 30, litter: 170, falling: 3, keep: 30, mould: true, variants: 10, seed: 3 });
+    const wood = eucalyptusForest(mats, eucs, { groundAt: heightAt, mould: true, seed: 3, ...(lite ? { swap: 14, litter: 80, falling: 2, keep: 16, variants: 6, density: 0.6 } : { swap: 30, litter: 170, falling: 3, keep: 30, variants: 10 }) });
     G.add(wood); ups.push(wood.userData.update);
   }
   G.add(farLand(mats));
@@ -122,18 +126,19 @@ function dropSite() {
 }
 
 function makeLook() {
-  const { renderer, scene, camera, sun, hemi, sky, cloudMesh } = W, st = STYLES[S.style];
+  const { renderer, scene, camera, sun, hemi, sky, cloudMesh } = W, st = STYLES[S.style], lite = !!W.LITE;
+  const soften = W.SOFT ? { ...W.SOFT, taps: lite ? 4 : 8 } : null;
   sky.userData.noOutline = true; cloudMesh.userData.noOutline = true;
   if (st.pbr) {
-    S.look = realisticRendering(renderer, scene, camera, { style: st.id });
+    S.look = realisticRendering(renderer, scene, camera, { style: st.id, occlusion: !lite, soften });
     S.look.setScale(8);
     sun.color.set(st.sunC); sun.intensity = st.sunI; hemi.intensity = 0;
     scene.fog.color.setRGB(...st.horizon); scene.fog.near = 40; scene.fog.far = 900;
     W.LIB.sty = { sun: st.sun, sunI: st.sunI };
     renderer.shadowMap.type = THREE.VSMShadowMap; sun.shadow.map?.dispose(); sun.shadow.map = null;
-    sun.shadow.radius = 5; sun.shadow.blurSamples = 16; sun.shadow.normalBias = 0.003; sun.shadow.bias = -0.0002;
+    sun.shadow.radius = lite ? 2.5 : 5; sun.shadow.blurSamples = lite ? 8 : 16; sun.shadow.normalBias = 0.003; sun.shadow.bias = -0.0002;
   } else {
-    S.look = drawnRendering(renderer, scene, camera, { style: st.id, creases: true });
+    S.look = drawnRendering(renderer, scene, camera, { style: st.id, creases: true, soften });
     if (st.outline) { S.outlines = addOutlines(scene, { color: S.style === 2 ? '#4a3a34' : '#1b1830' }); }
   }
   resize();
@@ -172,6 +177,7 @@ export function frame(t, dt) {
   const { renderer, camera } = W;
   if (!S.site || !S.look) return;
   for (const u of S.site.ups) u(t);
+  if (W.SOFT) S.look.setSoften?.(W.SOFT);
   renderer.shadowMap.autoUpdate = true; camera.layers.set(0);
   renderer.setRenderTarget(null); renderer.setClearColor(0x000000, 1);
   if (S.style === 3) S.look.render(dt); else S.look.render();
