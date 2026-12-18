@@ -9,15 +9,37 @@
 import * as THREE from 'three';
 import {
   build, defaults, createMaterials, realisticRendering, drawnRendering, addOutlines, STYLES, PAL, Builder, isFine,
-  SITE_ORIGIN, hAt, hAtNew, groundMesh, streamSurface, streamStones, wetStones, meadow, grassTufts, farLand,
+  SITE_ORIGIN, hAt, hAtNew, groundMesh, streamSurface, streamStones, wetStones, meadow, grassTufts, farLand, plantInstances, makeRng,
 } from '../finca-jabali-three/lib/index.js';
 import { TX0, TX1, TZ0, TZ1 } from '../finca-jabali-three/lib/objects/terrain/site.js';
 import pond, { pondMeadowKeep, pondWet } from '../finca-jabali-three/lib/objects/terrain/pond.js';
 
-const HOUSE_GROUND = [-6, 25, 4, 28];      // the house brings its own ground for this rectangle (finca-house, site: true)
+const HOUSE_GROUND = [-6, 25, 4, 28];
+
+// Flower patches where the walkthrough's round bushes stand (the bushes give way in library mode): a mix of the library's
+// wildflowers with a few ferns and dock leaves; where the bush was gorse, mostly yellow. [kind, share in a gorse patch, share elsewhere]
+const PATCH = [['buttercup', 0.6, 0.22], ['daisy', 0.12, 0.32], ['knapweed', 0.14, 0.26], ['umbel', 0.06, 0.12], ['dock', 0.04, 0.04], ['fern', 0.04, 0.04]];
+function flowerPatches(mats, W, heightAt) {
+  const { rnd, R } = makeRng(4243), places = Object.fromEntries(PATCH.map(([k]) => [k, []]));
+  for (const b of W.BUSHES) {
+    if (W.NEW && W.FOL.slice(b.f0, b.f1).some(f => f.hidNew)) continue;      // the new design dug that ground away
+    const n = Math.round(R(90, 130)), rad = R(1.1, 1.6);
+    for (let i = 0; i < n; i++) {
+      let u = rnd(), kind = PATCH[PATCH.length - 1][0];
+      for (const [k, g, o] of PATCH) { u -= b.gorse ? g : o; if (u < 0) { kind = k; break; } }
+      const a = R(0, 6.283), d = rad * Math.sqrt(rnd()) * (kind === 'fern' || kind === 'dock' ? 0.6 : 1), x = b.x + Math.cos(a) * d, z = b.z + Math.sin(a) * d;
+      places[kind].push({ x, y: heightAt(x, z) - 0.02, z, s: R(1.15, 1.6) * (1.15 - 0.3 * d / rad), yaw: R(0, 6.283), tone: R(0.85, 1.1) });
+    }
+  }
+  const G = new THREE.Group(), uTime = { value: 0 };
+  G.name = 'flower patches';
+  for (const [k] of PATCH) if (places[k].length) G.add(plantInstances(mats, k, places[k], { uTime }));
+  G.userData.update = t => { uTime.value = t; };
+  return G;
+}      // the house brings its own ground for this rectangle (finca-house, site: true)
 
 /** The part of the finca the library builds, in the walkthrough's coordinates (the site's). */
-function buildSite(mats, detail, NEW) {
+function buildSite(mats, detail, NEW, W) {
   const G = new THREE.Group(), ups = [], O = SITE_ORIGIN, fine = isFine(mats, detail);
   G.name = 'library';
   const inSite = o => { const w = new THREE.Group(); w.position.set(O[0], 0, O[1]); w.add(o); G.add(w); if (o.userData.update) ups.push(o.userData.update); return o; };
@@ -39,6 +61,7 @@ function buildSite(mats, detail, NEW) {
   const grass = fine ? meadow(mats, { region, density: 1, seed: 1, keep, heightAt, wet: NEW ? pondWet : null, stones })
     : grassTufts(mats, { centre: [12, 20], radius: 47, density: 0.5, seed: 1, region, keep, heightAt });
   G.add(grass); ups.push(grass.userData.update);
+  const fl = flowerPatches(mats, W, heightAt); G.add(fl); ups.push(fl.userData.update);
   G.add(farLand(mats));
   return { G, ups: ups.filter(Boolean) };
 }
@@ -115,7 +138,7 @@ export async function set(wt, s, detail, on) {
     await new Promise(r => setTimeout(r, 30));      // let the page show that it is busy
     S.style = s; S.mats = createMaterials(STYLES[s].id);
     const t0 = performance.now();
-    S.site = buildSite(S.mats, detail, W.NEW); W.scene.add(S.site.G);
+    S.site = buildSite(S.mats, detail, W.NEW, W); W.scene.add(S.site.G);
     console.info(`library site (${STYLES[s].name}, ${detail}): built in ${Math.round(performance.now() - t0)} ms`);
     S.key = key;
   }

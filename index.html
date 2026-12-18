@@ -691,8 +691,10 @@ function pine(x, z) {
   for (let i = 0; i < 6; i++) { const k = 0.55 + i * 0.085, an = i * 2.4, rad = (1.05 - k) * 3.2, s = R(1.2, 1.7) * (1.25 - k * 0.5); FOL.push({ x: x + 0.3 * k + Math.cos(an) * rad, y: g + H * k, z: z + Math.sin(an) * rad, sx: s * 1.25, sy: s * 0.62, sz: s * 1.25, rot: R(0, 6), type: 2, tone: R(0.9, 1.1), sway: k * 0.5 }); }
   FOL.push({ x: x + 0.3, y: g + H * 0.98, z: z + 0.1, sx: 1.5, sy: 1.1, sz: 1.5, rot: 0, type: 2, tone: 1.08, sway: 0.5 }); TRUNKS.push([x, z, 0.45]);
 }
-function bush(x, z, gorse) { const g = hAt(x, z), n = 3 + (rnd() * 3 | 0); for (let i = 0; i < n; i++) { const s = R(0.5, 1.0), bx = x + R(-0.8, 0.8), bz = z + R(-0.8, 0.8), by = hAt(bx, bz) + s * 0.45; FOL.push({ x: bx, y: by, z: bz, sx: s * 1.15, sy: s * 0.8, sz: s * 1.15, rot: R(0, 6), type: 3, tone: R(0.85, 1.12), sway: 0.05 });
-    if (gorse) for (let q = 0; q < 16; q++) { const a = R(0, 6.28), e = R(0.15, 1.3); FLOW.push({ x: bx + Math.cos(a) * Math.cos(e) * s * 1.15, y: by + Math.sin(e) * s * 0.82, z: bz + Math.sin(a) * Math.cos(e) * s * 1.15, s: R(0.05, 0.085), type: 1 }); } } TRUNKS.push([x, z, 0.7]); }
+const BUSHES = [];        // where the round bushes stand: in Realistic and Detailed the library grows flowers there instead
+function bush(x, z, gorse) { const f0 = FOL.length, g = hAt(x, z), n = 3 + (rnd() * 3 | 0); for (let i = 0; i < n; i++) { const s = R(0.5, 1.0), bx = x + R(-0.8, 0.8), bz = z + R(-0.8, 0.8), by = hAt(bx, bz) + s * 0.45; FOL.push({ x: bx, y: by, z: bz, sx: s * 1.15, sy: s * 0.8, sz: s * 1.15, rot: R(0, 6), type: 3, tone: R(0.85, 1.12), sway: 0.05 });
+    if (gorse) for (let q = 0; q < 16; q++) { const a = R(0, 6.28), e = R(0.15, 1.3); FLOW.push({ x: bx + Math.cos(a) * Math.cos(e) * s * 1.15, y: by + Math.sin(e) * s * 0.82, z: bz + Math.sin(a) * Math.cos(e) * s * 1.15, s: R(0.05, 0.085), type: 1 }); } } const t = [x, z, 0.7]; t.bush = true; TRUNKS.push(t);
+  for (let k = f0; k < FOL.length; k++) FOL[k].bush = true; BUSHES.push({ x, z, gorse, f0, f1: FOL.length }); }
 // ------------------------------------------------------------------ bread oven: a round rubble-stone body on the storage's south wall, centred on the oven's mouth (in the plan an
 // opening x 4.4-5.35 in that wall), under the low end of the long roof; a stone chimney with a brick top, ivy over it. It does not reach the back of the house
 B = BH; const OVFOL = FOL.length;
@@ -797,7 +799,7 @@ const foliage = new THREE.InstancedMesh(blobGeo, M('white'), FOL.length); reg(fo
 const flowers = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), M('white3'), FLOW.length); reg(flowers, { outline: false, cast: false }); world.add(flowers); flowers.userData.libHide = true;
 { const m = new THREE.Matrix4(), q = new THREE.Quaternion(); FLOW.forEach((f, i) => { m.compose(V3(f.x, f.y, f.z), q, V3(f.s, f.s * 0.8, f.s)); flowers.setMatrixAt(i, m); }); }
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = V3(), _sc = V3(), _c = new THREE.Color();
-function swayFoliage(t) { const nw = typeof NEW !== 'undefined' && NEW; for (let i = 0; i < FOL.length; i++) { const f = FOL[i], w = f.sway * 0.28, ph = f.x * 0.21 + f.z * 0.17; const on = f.bk ? BACKON : nw, hk = on && f.hidNew ? (f.bk ? TLFB : TLF) : 0; if (hk >= 0.999 || (f.house && LIB.on)) { foliage.setMatrixAt(i, _m.makeScale(0, 0, 0)); continue; } _p.set(f.x + (Math.sin(t * 0.9 + ph) + 0.4 * Math.sin(t * 2.3 + ph * 1.7)) * w, f.y + (on && f.dyNew || 0) * (f.bk ? TLGB : TLG), f.z + Math.cos(t * 0.7 + ph) * w * 0.6); _e.set(0, f.rot, Math.sin(t * 1.1 + ph) * 0.05 * f.sway); _q.setFromEuler(_e); _sc.set(f.sx, f.sy, f.sz).multiplyScalar(1 - hk); _m.compose(_p, _q, _sc); foliage.setMatrixAt(i, _m); } foliage.instanceMatrix.needsUpdate = true; }
+function swayFoliage(t) { const nw = typeof NEW !== 'undefined' && NEW; for (let i = 0; i < FOL.length; i++) { const f = FOL[i], w = f.sway * 0.28, ph = f.x * 0.21 + f.z * 0.17; const on = f.bk ? BACKON : nw, hk = on && f.hidNew ? (f.bk ? TLFB : TLF) : 0; if (hk >= 0.999 || ((f.house || f.bush) && LIB.on)) { foliage.setMatrixAt(i, _m.makeScale(0, 0, 0)); continue; } _p.set(f.x + (Math.sin(t * 0.9 + ph) + 0.4 * Math.sin(t * 2.3 + ph * 1.7)) * w, f.y + (on && f.dyNew || 0) * (f.bk ? TLGB : TLG), f.z + Math.cos(t * 0.7 + ph) * w * 0.6); _e.set(0, f.rot, Math.sin(t * 1.1 + ph) * 0.05 * f.sway); _q.setFromEuler(_e); _sc.set(f.sx, f.sy, f.sz).multiplyScalar(1 - hk); _m.compose(_p, _q, _sc); foliage.setMatrixAt(i, _m); } foliage.instanceMatrix.needsUpdate = true; }
 swayFoliage(0);
 
 // ------------------------------------------------------------------ grass
@@ -1426,7 +1428,7 @@ function placeCar(c) {
 }
 // a vehicle stays on the finca and on the street, off the water, out of walls, trees, buildings and the other vehicle
 const carSpot = (c, x, z) => (inPoly(x, z) || segDist(ROADP, x, z) < ROADW + 0.6) && x > TX0 + 4 && x < TX1 - 4 && z > TZ0 + 4 && z < TZ1 - 4 && !SOLIDS.some(r => rdist(x, z, r) < 0.3)
-  && !TRUNKS.some(t => !t.hid && Math.hypot(x - t[0], z - t[1]) < t[2] + 0.3) && wallDist(x, z) > 0.3 && !CARS.some(o => o !== c && carDist(o, x, z) < 0.25) && !(NEW && newBlocked(x, z, 0.4)) && surf(x, z)[1] === 0;
+  && !TRUNKS.some(t => !t.hid && !(t.bush && LIB.on) && Math.hypot(x - t[0], z - t[1]) < t[2] + 0.3) && wallDist(x, z) > 0.3 && !CARS.some(o => o !== c && carDist(o, x, z) < 0.25) && !(NEW && newBlocked(x, z, 0.4)) && surf(x, z)[1] === 0;
 function carHits(c, x, z, yaw) { let n = 0; for (const [lx, lz] of [[-1, -1], [0, -1], [1, -1], [-1, -0.5], [1, -0.5], [-1, 0], [1, 0], [-1, 0.5], [1, 0.5], [-1, 1], [0, 1], [1, 1]]) { const q = toWorld(c, lx * c.hw, lz < 0 ? lz * c.f : lz * c.r, x, z, yaw); if (!carSpot(c, q[0], q[1])) n++; } return n; }
 function nearCar() { let best = null, bd = 1.7; for (const c of CARS) { const d = carDist(c, boar.x, boar.z); if (d < bd) { bd = d; best = c; } } return best; }
 function toggleCar() { if (car) return getOut(); const c = nearCar(); if (!c || (NEW && boar.lv) || boar.hf != null || surf(boar.x, boar.z)[1] === 1) return;
@@ -1475,7 +1477,7 @@ function poseBoar(b, t, dt) {
   const f = 0.4 * b.scale, sl = surf(b.x - Math.sin(b.yaw) * f, b.z - Math.cos(b.yaw) * f, b)[0] - surf(b.x + Math.sin(b.yaw) * f, b.z + Math.cos(b.yaw) * f, b)[0];
   if (kind === 1) { b.root.position.set(b.x, WL - 0.5 * b.scale + Math.sin(t * 2.2 + b.scale * 7) * 0.025, b.z); b.root.rotation.set(-0.12, b.yaw, 0, 'YXZ'); b.head.rotation.x = -0.25; return; }
   b.root.position.set(b.x, g, b.z); b.root.rotation.set(kind === 2 ? 0 : Math.atan2(sl, 2 * f) * (1 - b.roll), b.yaw, 0, 'YXZ'); }
-function walkable(x, z, rad, skipH) { if (!inPoly(x, z) || x > TX1 - 6 || z > TZ1 - 6 || x < TX0 + 6 || z < TZ0 + 6) return false; for (let i = 0; i < SOLIDS.length; i++) if (!(skipH && i < 3) && rdist(x, z, SOLIDS[i]) < rad) return false; for (const t of TRUNKS) if (!t.hid && Math.hypot(x - t[0], z - t[1]) < t[2] + rad * 0.5) return false; if (NEW && newBlocked(x, z, rad)) return false; if (backBlocked(x, z, rad)) return false; for (const c of CARS) if (carDist(c, x, z) < rad * 0.8) return false; return true; }
+function walkable(x, z, rad, skipH) { if (!inPoly(x, z) || x > TX1 - 6 || z > TZ1 - 6 || x < TX0 + 6 || z < TZ0 + 6) return false; for (let i = 0; i < SOLIDS.length; i++) if (!(skipH && i < 3) && rdist(x, z, SOLIDS[i]) < rad) return false; for (const t of TRUNKS) if (!t.hid && !(t.bush && LIB.on) && Math.hypot(x - t[0], z - t[1]) < t[2] + rad * 0.5) return false; if (NEW && newBlocked(x, z, rad)) return false; if (backBlocked(x, z, rad)) return false; for (const c of CARS) if (carDist(c, x, z) < rad * 0.8) return false; return true; }
 // in and around the house (b.hf: the floor the body stands on, null outside): walls block, floors carry, 40 cm up or down at a step
 const HSTEP = 0.4, HM = 0.6;
 function hHits(x, z, f, r) { for (const b of HB) if (x + r > b[0] && x - r < b[1] && z + r > b[2] && z - r < b[3] && b[5] > f + HSTEP && b[4] < f + 0.95) return true; return false; }
@@ -1839,7 +1841,7 @@ function frame(now) {
 }
 const hp = location.hash.slice(1).split('-'), hq = hp[0].split('.'), hs = ['ink', 'soft', 'painted', 'real'].indexOf(hq[0]);
 LOOK.s = Math.max(hs, 0); applyStyle(hs < 0 ? 0 : Math.min(hs, 2)); if (hs === 3 || hq[1]) setLook(hs < 0 ? 0 : hs, ['simple', 'fine'].includes(hq[1]) ? hq[1] : 'auto'); if (hp[1]) setProj(hp[1] === 'new' || hp[1] === 'sauna', hp[1] === 'new' || hp[1] === 'back'); resize(); moveClouds(0); moveSmoke(0);
-globalThis.WT = { THREE, scene, world, camera, renderer, sun, hemi, sky, cloudMesh, LIB, HOUSEG, OLDG, NEWG, OLDBK, BACKG, resize, boar, cam, setProj, setLook, get NEW() { return NEW; }, get BACKON() { return BACKON; } };
+globalThis.WT = { THREE, scene, world, camera, renderer, sun, hemi, sky, cloudMesh, LIB, HOUSEG, OLDG, NEWG, OLDBK, BACKG, resize, boar, cam, setProj, setLook, BUSHES, FOL, get NEW() { return NEW; }, get BACKON() { return BACKON; } };
 $('#load').remove(); requestAnimationFrame(frame);
 </script>
 </body>
