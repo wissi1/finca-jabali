@@ -1,0 +1,149 @@
+// Library mode for the walkthrough: the Realistic style and the detailed builds, from the object library in ../finca-jabali-three.
+// Local only: the library sits next to this repo, so serve the folder that holds both: python3 serve-local.py, then
+// http://localhost:8650/finca-jabali/ (#real for Realistic, #ink.fine for Ink detailed, -sauna / -new for the projects).
+//
+// The library builds what it has: the ground, the stream with its stones, the grass or the meadow, the far land and sea, the house
+// with its oven, walls and the ground round it, and in the new design the vaults, the relax room and the pond. The walkthrough keeps
+// the rest (granary, trees, carport, walls on the field, tents, vehicles, the jabalí family, gulls) and gives it the library's materials.
+// The scene is drawn with the library's renderers: realisticRendering in Realistic, drawnRendering and outlines in the drawn styles.
+import * as THREE from 'three';
+import {
+  build, defaults, createMaterials, realisticRendering, drawnRendering, addOutlines, STYLES, PAL, Builder, isFine,
+  SITE_ORIGIN, hAt, hAtNew, groundMesh, streamSurface, streamStones, wetStones, meadow, grassTufts, farLand,
+} from '../finca-jabali-three/lib/index.js';
+import { TX0, TX1, TZ0, TZ1 } from '../finca-jabali-three/lib/objects/terrain/site.js';
+import pond, { pondMeadowKeep, pondWet } from '../finca-jabali-three/lib/objects/terrain/pond.js';
+
+const HOUSE_GROUND = [-6, 25, 4, 28];      // the house brings its own ground for this rectangle (finca-house, site: true)
+
+/** The part of the finca the library builds, in the walkthrough's coordinates (the site's). */
+function buildSite(mats, detail, NEW) {
+  const G = new THREE.Group(), ups = [], O = SITE_ORIGIN, fine = isFine(mats, detail);
+  G.name = 'library';
+  const inSite = o => { const w = new THREE.Group(); w.position.set(O[0], 0, O[1]); w.add(o); G.add(w); if (o.userData.update) ups.push(o.userData.update); return o; };
+  const design = NEW ? 'new' : 'today', heightAt = NEW ? hAtNew : hAt;
+  const face = (x, z) => NEW && x >= 26.38 && x <= 27.0 && z >= 10.3 && z <= 19.36;      // the vaults' end face
+  const [hx0, hx1, hz0, hz1] = HOUSE_GROUND;
+  G.add(groundMesh(mats, { keep: (x, z) => !(x > hx0 && x < hx1 && z > hz0 && z < hz1) && !face(x, z), skirt: 4, design }));
+  inSite(build('finca-house', { design: NEW ? 'new (sauna & pond)' : 'today' }, mats, { detail }));
+  let stones = [];
+  if (NEW) {
+    inSite(build('vaulted-cellar', { placement: 'in the site', cut: 3.6 }, mats, { detail }));
+    const pd = pond.create(defaults(pond, { banks: false, placement: 'in the site' }), { mats, detail });
+    pd.children[0].position.set(0, 0, 0); G.add(pd); ups.push(pd.userData.update); stones = pd.userData.stones || [];
+  }
+  const water = streamSurface(mats); G.add(water); ups.push(water.userData.update);
+  const B = new Builder(); B.fine = fine; const film = mats.real && fine ? wetStones(B) : null;
+  stones = [...stones, ...streamStones(B, { seed: 1 })]; B.build(G, mats); const fm = film?.(); if (fm) G.add(fm);
+  const region = [TX0, TX1, TZ0, TZ1], keep = NEW ? pondMeadowKeep(stones) : null;
+  const grass = fine ? meadow(mats, { region, density: 1, seed: 1, keep, heightAt, wet: NEW ? pondWet : null, stones })
+    : grassTufts(mats, { centre: [12, 20], radius: 47, density: 0.5, seed: 1, region, keep, heightAt });
+  G.add(grass); ups.push(grass.userData.update);
+  G.add(farLand(mats));
+  return { G, ups: ups.filter(Boolean) };
+}
+
+const S = { key: '', mats: null, site: null, look: null, outlines: null, style: 0, swapped: new Map(), hidden: new Map() };
+let W = null;
+
+const disposeTree = o => o.traverse(m => { if (m.isMesh || m.isPoints || m.isLine) m.geometry?.dispose(); });
+
+function hideWalkthrough() {
+  const hide = o => { if (!S.hidden.has(o)) S.hidden.set(o, o.visible); o.visible = false; };
+  W.world.traverse(o => { if (o.userData.libHide) hide(o); });
+  [W.HOUSEG, W.OLDG, W.NEWG, W.OLDBK].forEach(hide);
+  if (S.style === 3) { hide(W.sky); hide(W.cloudMesh); }
+}
+function showWalkthrough() {
+  S.hidden.forEach((v, o) => { o.visible = v; }); S.hidden.clear();
+  W.OLDG.visible = !W.NEW; W.NEWG.visible = W.NEW; W.OLDBK.visible = !W.BACKON; W.HOUSEG.visible = true;
+}
+// the walkthrough's meshes keep their shapes and take the library's material for their palette key
+function swapMaterials() {
+  W.scene.traverse(o => {
+    if (!o.isMesh || S.site?.G && isIn(o, S.site.G) || o.userData.hull) return;
+    const k = o.material?.userData?.key;
+    if (!k || !PAL[k]) return;
+    if (!S.swapped.has(o)) S.swapped.set(o, o.material);
+    o.material = S.mats.get(k);
+  });
+}
+function restoreMaterials() { S.swapped.forEach((m, o) => { o.material = m; }); S.swapped.clear(); }
+const isIn = (o, root) => { for (let p = o; p; p = p.parent) if (p === root) return true; return false; };
+
+function dropLook() {
+  S.outlines?.remove(); S.outlines = null;
+  S.look?.dispose(); S.look = null;
+  W.LIB.sty = null;
+  const { renderer, sun } = W;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap; sun.shadow.map?.dispose(); sun.shadow.map = null;
+  sun.shadow.radius = 1; sun.shadow.normalBias = 0.05; sun.shadow.bias = -0.0005;
+}
+function dropSite() {
+  restoreMaterials(); showWalkthrough();
+  if (S.site) { S.site.G.removeFromParent(); disposeTree(S.site.G); S.site = null; }
+  S.mats?.dispose(); S.mats = null; S.key = '';
+}
+
+function makeLook() {
+  const { renderer, scene, camera, sun, hemi, sky, cloudMesh } = W, st = STYLES[S.style];
+  sky.userData.noOutline = true; cloudMesh.userData.noOutline = true;
+  if (st.pbr) {
+    S.look = realisticRendering(renderer, scene, camera, { style: st.id });
+    S.look.setScale(8);
+    sun.color.set(st.sunC); sun.intensity = st.sunI; hemi.intensity = 0;
+    scene.fog.color.setRGB(...st.horizon); scene.fog.near = 40; scene.fog.far = 900;
+    W.LIB.sty = { sun: st.sun, sunI: st.sunI };
+    renderer.shadowMap.type = THREE.VSMShadowMap; sun.shadow.map?.dispose(); sun.shadow.map = null;
+    sun.shadow.radius = 5; sun.shadow.blurSamples = 16; sun.shadow.normalBias = 0.003; sun.shadow.bias = -0.0002;
+  } else {
+    S.look = drawnRendering(renderer, scene, camera, { style: st.id, creases: true });
+    if (st.outline) { S.outlines = addOutlines(scene, { color: S.style === 2 ? '#4a3a34' : '#1b1830' }); }
+  }
+  resize();
+}
+
+/** Turns library mode on for style s (0 ink, 1 pastel, 2 painted, 3 realistic) and detail ('simple' or 'fine'), or off. */
+export async function set(wt, s, detail, on) {
+  W = wt;
+  W.LIB.on = false;      // the walkthrough draws its own frames until the library's scene is ready
+  dropLook();
+  if (!on) { dropSite(); W.LIB.on = false; return; }
+  const key = `${s}|${detail}|${W.NEW}`;
+  if (key !== S.key) {
+    dropSite();
+    await new Promise(r => setTimeout(r, 30));      // let the page show that it is busy
+    S.style = s; S.mats = createMaterials(STYLES[s].id);
+    const t0 = performance.now();
+    S.site = buildSite(S.mats, detail, W.NEW); W.scene.add(S.site.G);
+    console.info(`library site (${STYLES[s].name}, ${detail}): built in ${Math.round(performance.now() - t0)} ms`);
+    S.key = key;
+  }
+  hideWalkthrough(); swapMaterials();
+  makeLook();
+  W.LIB.on = true;
+}
+
+/** After the walkthrough switches a project on or off: the new design has its own ground, house and vaults. */
+export function refresh() {
+  if (!W?.LIB.on) return;
+  const [s, detail] = S.key.split('|');
+  if (S.key !== `${s}|${detail}|${W.NEW}`) { set(W, +s, detail, true); return; }
+  hideWalkthrough(); swapMaterials();
+}
+
+export function frame(t, dt) {
+  const { renderer, camera } = W;
+  if (!S.site || !S.look) return;
+  for (const u of S.site.ups) u(t);
+  renderer.shadowMap.autoUpdate = true; camera.layers.set(0);
+  renderer.setRenderTarget(null); renderer.setClearColor(0x000000, 1);
+  if (S.style === 3) S.look.render(dt); else S.look.render();
+}
+
+export function resize() {
+  if (!S.look) return;
+  S.look.setSize();
+  const v = W.renderer.getDrawingBufferSize(new THREE.Vector2());
+  S.outlines?.setResolution(v.x, v.y); S.outlines?.setWidth(S.style === 2 ? 1.1 : 1.5);
+}

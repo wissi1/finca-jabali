@@ -1,0 +1,17 @@
+#!/usr/bin/env python3
+"""Serve the folder that holds this repo and the library (../finca-jabali-three) with caching off, for the walkthrough's
+Realistic style and detailed builds, which load the library from next door.
+
+    python3 serve-local.py [port]      (default 8650, then open http://localhost:8650/finca-jabali/)
+"""
+import functools, http.server, os, sys
+
+class NoCache(http.server.SimpleHTTPRequestHandler):
+    def end_headers(self):
+        self.send_header('Cache-Control', 'no-store')
+        super().end_headers()
+
+port = int(sys.argv[1]) if len(sys.argv) > 1 else 8650
+root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+print(f'Walkthrough: http://localhost:{port}/finca-jabali/')
+http.server.ThreadingHTTPServer(('127.0.0.1', port), functools.partial(NoCache, directory=root)).serve_forever()

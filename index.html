@@ -17,6 +17,8 @@
   button:focus-visible { outline: 2px solid #c8452e; outline-offset: 1px; }
   button[aria-pressed="true"] { background: #2a2433; color: #fff8ea; }
   #styles { top: 10px; left: 50%; transform: translateX(-50%); }
+  #detail { top: 54px; left: 50%; transform: translateX(-50%); }
+  body.busy #styles, body.busy #detail { opacity: .55; pointer-events: none; }
   #tools { right: 10px; bottom: 10px; }
   #acts { right: 10px; bottom: 58px; }
   #bRun { display: none; }
@@ -59,7 +61,7 @@
   window.addEventListener('error', e => { const b = document.getElementById('err'); if (b) { b.style.display = 'block'; b.textContent += (e.message || e.type) + '  @' + (e.lineno || '') + ':' + (e.colno || '') + '\n'; } });
   window.addEventListener('unhandledrejection', e => { const b = document.getElementById('err'); if (b) { b.style.display = 'block'; b.textContent += 'promise: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason) + '\n'; } });
 </script>
-<script type="importmap">{"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
+<script type="importmap">{"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
 <canvas id="c" aria-label="Live 3D scene of the house and granary"></canvas>
@@ -68,6 +70,11 @@
   <button data-s="0" aria-pressed="false">Ink</button>
   <button data-s="1" aria-pressed="false">Pastel</button>
   <button data-s="2" aria-pressed="false">Painted</button>
+  <button data-s="3" aria-pressed="false">Realistic</button>
+</div>
+<div id="detail" class="bar" role="group" aria-label="Detail">
+  <button data-d="simple" aria-pressed="true">Simple</button>
+  <button data-d="fine" aria-pressed="false">Detailed</button>
 </div>
 <div id="proj" class="bar"><button id="bProj" aria-expanded="false" aria-controls="projList">Projects</button></div>
 <div id="projList" hidden><h2>Projects</h2><div class="pj"><b>Dig out round the house, dry-stone wall &amp; bridge</b><span>From the road, round the back of the house and along the north side, the slope is dug down to the ground floor; a new dry-stone wall holds the bank and a timber bridge leads from the attic door to the top of the wall.</span><div class="pjb"><button data-on="back" aria-pressed="false">Off</button><button data-p="back">Timelapse &#9654;</button></div></div><div class="pj"><b>Sauna, vaulted cellar &amp; pond</b><span>The outbuilding comes down, two stone barrel vaults are built in the pit, earth goes over them, the outbuilding goes back up, then the pond.</span><div class="pjb"><button data-on="sauna" aria-pressed="false">Off</button><button data-p="sauna">Timelapse &#9654;</button></div></div></div>
@@ -87,6 +94,7 @@ var TLF = 1, TLG = 1, TLFB = 1, TLGB = 1, BBON = false, BACKON = false;      // 
 const D = await (await fetch('data.json')).json();
 
 // ------------------------------------------------------------------ helpers
+const LIB = { on: false, mod: null, sty: null };     // library mode (Realistic, Detailed): see the style switch
 let _s = 20261212;
 const rnd = () => { _s = _s + 0x6D2B79F5 | 0; let t = Math.imul(_s ^ _s >>> 15, 1 | _s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const R = (a, b) => a + rnd() * (b - a);
@@ -401,7 +409,7 @@ const groundGeo = (() => {
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
 })();
 const groundMat = new THREE.MeshToonMaterial({ color: '#fff', gradientMap: RAMPS[0] });
-const ground = reg(new THREE.Mesh(groundGeo, groundMat), { cast: false, id: 1 }); world.add(ground);
+const ground = reg(new THREE.Mesh(groundGeo, groundMat), { cast: false, id: 1 }); world.add(ground); ground.userData.libHide = true;
 // the house footprint: its lowest floor slabs in the plan (the outbuilding has its own rules)
 const HFP = D.hbox.filter(b => b[4] === -155 && b[0] < 1700).map(b => [b[0] / 100, b[1] / 100, b[2] / 100, b[3] / 100]);
 const HCUT = HFP.map(r => `(vWP.x > ${(r[0] + 0.03).toFixed(2)} && vWP.x < ${(r[1] - 0.03).toFixed(2)} && vWP.z > ${(r[2] + 0.03).toFixed(2)} && vWP.z < ${(r[3] - 0.03).toFixed(2)})`).join(' || ');
@@ -456,14 +464,14 @@ const farRecolor = (() => {
   for (let ri = 0; ri < rings.length; ri++) for (let s = 0; s < SEG; s++) { const a = s / SEG * 6.2832, x = CX + Math.cos(a) * rings[ri], z = CZ + Math.sin(a) * rings[ri]; pos.push(x, farH(x, z), z); meta.push([x, z, rings[ri]]); }
   for (let ri = 0; ri < rings.length - 1; ri++) for (let s = 0; s < SEG; s++) { const a = ri * SEG + s, b = ri * SEG + (s + 1) % SEG, c = a + SEG, d = b + SEG; idx.push(a, b, c, b, d, c); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(pos.length), 3)); g.setIndex(idx); g.computeVertexNormals();
-  const m = reg(new THREE.Mesh(g, M('white2', { vertexColors: true, flatShading: true })), { cast: false }); world.add(m);
-  const seaM = reg(new THREE.Mesh(new THREE.CircleGeometry(6000, 48).rotateX(-Math.PI / 2), M('sea')), { cast: false }); seaM.position.set(CX, SEA, CZ); world.add(seaM);
+  const m = reg(new THREE.Mesh(g, M('white2', { vertexColors: true, flatShading: true })), { cast: false }); world.add(m); m.userData.libHide = true;
+  const seaM = reg(new THREE.Mesh(new THREE.CircleGeometry(6000, 48).rotateX(-Math.PI / 2), M('sea')), { cast: false }); seaM.position.set(CX, SEA, CZ); world.add(seaM); seaM.userData.libHide = true;
   return si => { const a = new THREE.Color(PAL.far1[si]), b = new THREE.Color(PAL.far2[si]), h = new THREE.Color(PAL.far3[si]), s = new THREE.Color(PAL.g3[si]), c = new THREE.Color(), col = g.attributes.color;
     meta.forEach((q, i) => { const n = fbm(q[0] / 140 + 9, q[1] / 140); c.copy(a).lerp(b, sstep(0.42, 0.56, n)).lerp(s, sstep(0.62, 0.7, n) * 0.6).lerp(h, sstep(150, 3000, q[2]) * 0.8); col.setXYZ(i, c.r, c.g, c.b); }); col.needsUpdate = true; };
 })();
 
 // ------------------------------------------------------------------ house
-const B = new Builder(); globalThis.__cpB = B;
+const BH = new Builder(), BR = new Builder(); let B = BH; globalThis.__cpB = BH;      // BH: the house, its oven and walls (the library builds these in Realistic and Detailed); BR: everything else
 // one roof from the attic ridge down over the storage to the bread oven (the user's words and photos): almost one plane, only slightly flatter below the wing's south wall. RPL is its top surface, RUN the highest anything under it may reach
 const RT = 0.09, RZ0 = 16.15, RY0 = 4.52, RS = 0.4, RZK = 19.33, RYK = RY0 - RS * (RZK - RZ0), RS2 = 0.3, RPL = z => z < RZK ? RY0 - RS * (z - RZ0) : RYK - RS2 * (z - RZK), RUN = z => RPL(z) - RT - 0.012, RZAT = y => y >= RUN(RZK) ? RZ0 + (RY0 - RT - 0.012 - y) / RS : RZK + (RYK - RT - 0.012 - y) / RS2;
 function stFace(ax, s, key, a, b0, b1, c0, c1) {            // storage faces (metres): cut off whatever would stand above the roof's underside; true when handled here
@@ -558,6 +566,7 @@ B0.build(OLDG);
   B.box('oldwood', x - 0.07, x + 0.01, dtop, dtop + 0.08, dz0 - 0.08, dz1 + 0.08); B.box('slab', x - 0.3, x + 0.01, sill - 0.08, sill, dz0 - 0.1, dz1 + 0.1);
   B.box('door', x + 0.03, x + 0.75, sill + 0.02, dtop - 0.04, dz1 - 0.06, dz1 - 0.01); }
 // ------------------------------------------------------------------ granary (hórreo), long side along z
+B = BR;
 const SOLIDS = D.envs.map(e => [e[0], e[1], e[2], e[3]]), SOLIDS0 = SOLIDS;       // things the jabalí cannot walk through
 { const y0 = HG - 0.4, yb = HG + 1.7, x0 = HX - HW, x1 = HX + HW, z0 = HZ - HL, z1 = HZ + HL;
   B.box('stone', x0, x1, y0, yb, z0, z1); B.box('slab', x0 - 0.22, x1 + 0.22, yb, yb + 0.12, z0 - 0.22, z1 + 0.22);
@@ -686,6 +695,7 @@ function bush(x, z, gorse) { const g = hAt(x, z), n = 3 + (rnd() * 3 | 0); for (
     if (gorse) for (let q = 0; q < 16; q++) { const a = R(0, 6.28), e = R(0.15, 1.3); FLOW.push({ x: bx + Math.cos(a) * Math.cos(e) * s * 1.15, y: by + Math.sin(e) * s * 0.82, z: bz + Math.sin(a) * Math.cos(e) * s * 1.15, s: R(0.05, 0.085), type: 1 }); } } TRUNKS.push([x, z, 0.7]); }
 // ------------------------------------------------------------------ bread oven: a round rubble-stone body on the storage's south wall, centred on the oven's mouth (in the plan an
 // opening x 4.4-5.35 in that wall), under the low end of the long roof; a stone chimney with a brick top, ivy over it. It does not reach the back of the house
+B = BH; const OVFOL = FOL.length;
 const OV = { cx: 4.875, cz: OVZ1 - 1.2, r: 1.2, z0: 23.19 }, ovRoof = RPL;
 { const a0 = Math.asin((OV.z0 - OV.cz) / OV.r), N = 18, fp = []; for (let k = 0; k <= N; k++) { const a = a0 + (Math.PI - 2 * a0) * k / N; fp.push([OV.cx + OV.r * Math.cos(a), OV.cz + OV.r * Math.sin(a)]); }
   for (let i = 0; i < N; i++) { const a = fp[i], b = fp[i + 1];
@@ -698,6 +708,8 @@ const OV = { cx: 4.875, cz: OVZ1 - 1.2, r: 1.2, z0: 23.19 }, ovRoof = RPL;
   for (let k = 0; k < 5; k++) { const a = 0.3 + k * 0.42, x = OV.cx + (OV.r + 0.1) * Math.cos(a), z = OV.cz + (OV.r + 0.1) * Math.sin(a);
     FOL.push({ x, y: ovRoof(z) - 0.3 - 0.2 * (k % 2), z, sx: 0.2, sy: 0.34, sz: 0.2, rot: k * 2.3, type: 3, tone: 0.85, sway: 0.03 }); }
   SOLIDS.push([OV.cx - OV.r + 0.15, OV.cx + OV.r - 0.15, OV.z0, OV.cz + OV.r - 0.1]); }
+for (let i = OVFOL; i < FOL.length; i++) FOL[i].house = true;      // the ivy on the oven
+B = BR;
 // ------------------------------------------------------------------ dry-stone wall along the south boundary towards the field (the red line in the user's aerial photo): flat slate stones, knee to hip high, capped with flat stones
 const WALLP = [...OUTL.slice(-23, -6).map(q => [Math.min(q[0], TX1 - 0.7), q[1]]), [7.4, 46.7]];
 { const S = []; for (let k = 0; k < WALLP.length - 1; k++) { const a = WALLP[k], b = WALLP[k + 1], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.4)); for (let i = 0; i < n; i++) S.push([a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]); }
@@ -723,6 +735,7 @@ function lowWall(path, W = B) { const m = new THREE.Matrix4(), q4 = new THREE.Qu
       for (let r = 0; r < rows; r++) { const hs = q => vnoise(c * 0.77 + q * 13.1 + r * 5.3, q * 3.7 + c * 0.31), hh = (hi - lo) / rows, top = r === rows - 1; eu.set((hs(7) - 0.5) * 0.12, yaw + (hs(6) - 0.5) * 0.35, (hs(8) - 0.5) * 0.12, 'YXZ');
         const geo = new THREE.BoxGeometry(0.24 + 0.1 * hs(3) + (top ? 0.05 : 0), hh * (0.86 + 0.2 * hs(4)), 0.36 + 0.14 * hs(5)); W.geo(top ? 'slab' : KEYS[(hs(1) * 4.99) | 0], geo, m.compose(V3(x + nx * (hs(2) - 0.5) * 0.08, lo + hh * (r + 0.5), z + nz * (hs(2) - 0.5) * 0.08), q4.setFromEuler(eu), V3(1, 1, 1))); geo.dispose(); } } } }
 const OLDBK = new THREE.Group(), BOLD = new Builder(); world.add(OLDBK); lowWall([[BK.x - 1.3, 17.5], [BK.x - 1.3, BK.z0 - 0.5], [BK.x - 0.95, BK.z0 - 0.85], [BK.x - 0.1, BK.z0 - 0.85]], BOLD); lowWall([[0.3, 23.8], [-2.5, 24.15]], BOLD);
+B = BH;
 // the retaining wall on the north side (see NWP above): rubble stone, half a metre thick, as high as the bank behind it, its top following the bank down; grass behind its top
 { const S = []; for (let k = 0; k < NWP.length - 1; k++) { const a = NWP[k], b = NWP[k + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(len / 0.5), ox = (b[1] - a[1]) / len, oz = -(b[0] - a[0]) / len;
     for (let i = 0; i <= n; i++) { const t = i / n, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t, fl = hAt(x - ox * 0.45, z - oz * 0.45), bk = hAt(x + ox * 1.25, z + oz * 1.25);
@@ -741,6 +754,7 @@ const OLDBK = new THREE.Group(), BOLD = new Builder(); world.add(OLDBK); lowWall
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
     par.add(reg(new THREE.Mesh(g, groundMat), { cast: false, id: 1 })); } }
 BOLD.build(OLDBK);
+B = BR;
 const wallDist = (x, z) => Math.min(segDist(WALLP, x, z), segDist(NWP, x, z) + 0.1);
 // ------------------------------------------------------------------ timber carport west of the house (aerial photo): posts, tie beams, rafters, a tarp over it; open to the yard side, nothing parked inside
 { const [x0, x1, z0, z1] = CPORT, g = CPG, yW = g + 2.2, yE = g + 2.65, yr = x => yW + (yE - yW) * (x - x0) / (x1 - x0), NF = 5;
@@ -777,13 +791,13 @@ const nearItem = (x, z, d) => rdist(x, z, [HX - 1, HX + 1, HZ - 2, HZ + 2]) < d 
     for (let i = 0; i < 160; i++) { const k = 2 + (rnd() * (RIV.length - 4) | 0), p = RIV[k]; if (!inT(p.x, p.z)) continue; const [nx, nz] = side(k), u = (rnd() < 0.5 ? -1 : 1) * p.hw * R(0.55, 1.0), x = p.x + nx * u + R(-0.2, 0.2), z = p.z + nz * u + R(-0.2, 0.2), s = R(0.05, 0.12);
       B.ball('rock', [x, p.wl - 0.03, z], s * 1.3, s * 0.6, s, 0); } }
 }
-const HOUSEM = B.build(world);
+const HOUSEG = new THREE.Group(); world.add(HOUSEG); const HOUSEM = [...BH.build(HOUSEG), ...BR.build(world)];
 
 const foliage = new THREE.InstancedMesh(blobGeo, M('white'), FOL.length); reg(foliage); world.add(foliage);
-const flowers = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), M('white3'), FLOW.length); reg(flowers, { outline: false, cast: false }); world.add(flowers);
+const flowers = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), M('white3'), FLOW.length); reg(flowers, { outline: false, cast: false }); world.add(flowers); flowers.userData.libHide = true;
 { const m = new THREE.Matrix4(), q = new THREE.Quaternion(); FLOW.forEach((f, i) => { m.compose(V3(f.x, f.y, f.z), q, V3(f.s, f.s * 0.8, f.s)); flowers.setMatrixAt(i, m); }); }
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = V3(), _sc = V3(), _c = new THREE.Color();
-function swayFoliage(t) { const nw = typeof NEW !== 'undefined' && NEW; for (let i = 0; i < FOL.length; i++) { const f = FOL[i], w = f.sway * 0.28, ph = f.x * 0.21 + f.z * 0.17; const on = f.bk ? BACKON : nw, hk = on && f.hidNew ? (f.bk ? TLFB : TLF) : 0; if (hk >= 0.999) { foliage.setMatrixAt(i, _m.makeScale(0, 0, 0)); continue; } _p.set(f.x + (Math.sin(t * 0.9 + ph) + 0.4 * Math.sin(t * 2.3 + ph * 1.7)) * w, f.y + (on && f.dyNew || 0) * (f.bk ? TLGB : TLG), f.z + Math.cos(t * 0.7 + ph) * w * 0.6); _e.set(0, f.rot, Math.sin(t * 1.1 + ph) * 0.05 * f.sway); _q.setFromEuler(_e); _sc.set(f.sx, f.sy, f.sz).multiplyScalar(1 - hk); _m.compose(_p, _q, _sc); foliage.setMatrixAt(i, _m); } foliage.instanceMatrix.needsUpdate = true; }
+function swayFoliage(t) { const nw = typeof NEW !== 'undefined' && NEW; for (let i = 0; i < FOL.length; i++) { const f = FOL[i], w = f.sway * 0.28, ph = f.x * 0.21 + f.z * 0.17; const on = f.bk ? BACKON : nw, hk = on && f.hidNew ? (f.bk ? TLFB : TLF) : 0; if (hk >= 0.999 || (f.house && LIB.on)) { foliage.setMatrixAt(i, _m.makeScale(0, 0, 0)); continue; } _p.set(f.x + (Math.sin(t * 0.9 + ph) + 0.4 * Math.sin(t * 2.3 + ph * 1.7)) * w, f.y + (on && f.dyNew || 0) * (f.bk ? TLGB : TLG), f.z + Math.cos(t * 0.7 + ph) * w * 0.6); _e.set(0, f.rot, Math.sin(t * 1.1 + ph) * 0.05 * f.sway); _q.setFromEuler(_e); _sc.set(f.sx, f.sy, f.sz).multiplyScalar(1 - hk); _m.compose(_p, _q, _sc); foliage.setMatrixAt(i, _m); } foliage.instanceMatrix.needsUpdate = true; }
 swayFoliage(0);
 
 // ------------------------------------------------------------------ grass
@@ -826,7 +840,7 @@ const grassMat = grassMaterial(), GRASS = [];
   const geos = [[tuftGeo(3, 0.2, 0.44, 0.055, 0.13), tuftGeo(3, 0.2, 0.44, 0.055, 0.13), tuftGeo(3, 0.16, 0.5, 0.05, 0.15)], [tuftGeo(4, 0.55, 1.0, 0.06, 0.12), tuftGeo(4, 0.5, 0.9, 0.06, 0.16)]];
   let gi = 0; for (const c of cells.values()) { const n = c.pts.length / 4, g = geos[c.kind], im = new THREE.InstancedMesh(g[gi++ % g.length], grassMat, n);
     for (let i = 0; i < n; i++) { const x = c.pts[i * 4], z = c.pts[i * 4 + 1], s = c.pts[i * 4 + 2]; _e.set(0, rnd() * 6.283, 0); _q.setFromEuler(_e); _m.compose(_p.set(x, hAt(x, z) - 0.02, z), _q, _sc.set(s, s, s)); im.setMatrixAt(i, _m); im.setColorAt(i, _c.set('#fff')); }
-    im.castShadow = false; im.receiveShadow = true; im.userData = c; world.add(im); GRASS.push(im); }
+    im.castShadow = false; im.receiveShadow = true; im.userData = c; c.libHide = true; world.add(im); GRASS.push(im); }
 }
 
 // ------------------------------------------------------------------ stream
@@ -867,7 +881,7 @@ const riverMat = new THREE.ShaderMaterial({ uniforms: { uCol: waterMat.uniforms.
     for (const c of C) { pos.push(p.x + nx * c * W, p.wl, p.z + nz * c * W); uv.push(c * 0.5 + 0.5, tau); rv.push(p.hw / W, Math.min(1, p.dep), p.foam, 0); }
     if (i) for (let q = 0; q < NC - 1; q++) { const a0 = (i - 1) * NC + q, a1 = a0 + 1, b0 = i * NC + q, b1 = b0 + 1; idx.push(a0, b0, a1, a1, b0, b1); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aRiv', new THREE.Float32BufferAttribute(rv, 4)); g.setIndex(idx);
-  const m = new THREE.Mesh(g, riverMat); riverMat.side = THREE.DoubleSide; waterMat.side = THREE.DoubleSide; world.add(m); }
+  const m = new THREE.Mesh(g, riverMat); riverMat.side = THREE.DoubleSide; waterMat.side = THREE.DoubleSide; world.add(m); m.userData.libHide = true; }
 
 // ------------------------------------------------------------------ clouds, smoke, gulls, washing
 const CLOUDS = [];
@@ -1344,7 +1358,8 @@ function setProj(so, bo) {
   for (const a of FAFF) flowers.setMatrixAt(a.i, (a.b ? bo : so) ? a.m2 : a.m1); flowers.instanceMatrix.needsUpdate = true;
   for (const t of TRUNKS) t.hid = (inR(BZONE, t[0], t[1]) ? bo : so) && t.hidNew;
   document.querySelectorAll('#projList [data-on]').forEach(b => { const on = b.dataset.on === 'sauna' ? so : bo; b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; });
-  try { history.replaceState(null, '', '#' + ['ink', 'soft', 'painted'][SI] + projHash()); } catch (e) {}
+  writeHash();
+  if (LIB.on) LIB.mod.refresh();
 }
 
 // ------------------------------------------------------------------ the jabalí family (after the character sketch: standing, sitting and chilling, rolling)
@@ -1532,6 +1547,31 @@ const postScene = new THREE.Scene(), postCam = new THREE.OrthographicCamera(-1, 
 { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); const m = new THREE.Mesh(g, postMat); m.frustumCulled = false; postScene.add(m); }
 
 // ------------------------------------------------------------------ style switch
+// LOOK: s the style (3 Realistic), d the detail: 'auto' follows the style (detailed in Realistic only), 'simple' or 'fine'.
+// Realistic and Detailed come from the object library next to this repo (../finca-jabali-three), loaded the first time they are asked for
+// (library.js): it builds the ground, stream, pond, house and vaults from the library and draws the scene with the library's renderers.
+let LOOK = { s: 0, d: 'auto' };
+const detailOf = L => L.d === 'auto' ? (L.s === 3 ? 'fine' : 'simple') : L.d;
+function writeHash() { const d = LOOK.d === 'auto' ? '' : '.' + LOOK.d; try { history.replaceState(null, '', '#' + (LOOK.s === 3 ? 'real' : ['ink', 'soft', 'painted'][SI]) + d + projHash()); } catch (e) {} }
+function showLook() {
+  document.querySelectorAll('#styles button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.s === LOOK.s)));
+  document.querySelectorAll('#detail button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.d === detailOf(LOOK))));
+}
+let lookBusy = Promise.resolve();
+function setLook(s, d = LOOK.d) {
+  LOOK = { s, d }; showLook();
+  return lookBusy = lookBusy.then(async () => {
+    applyStyle(Math.min(s, 2));         // the walkthrough's own style; under Realistic its painted colours (the library's Realistic style starts from them)
+    const want = s === 3 || detailOf(LOOK) === 'fine';
+    if (want || LIB.on) {
+      document.body.classList.add('busy');
+      try { LIB.mod ||= await import('./library.js'); await LIB.mod.set(WT, LOOK.s, detailOf(LOOK), want); }
+      catch (e) { const b = $('#err'); b.style.display = 'block'; b.textContent += 'Realistic / Detailed need the library next to this folder (../finca-jabali-three): ' + e.message + '\n'; LOOK = { s: Math.min(s, 2), d: 'auto' }; }
+      document.body.classList.remove('busy');
+    }
+    showLook(); writeHash();
+  });
+}
 let SI = 0;
 const FOLKEY = ['leafEuc', 'leafEuc2', 'leafPine', 'bush'], FLOWKEY = ['heather', 'gorse', 'daisy'];
 function applyStyle(si) {
@@ -1551,14 +1591,14 @@ function applyStyle(si) {
   grassU.uFlat.value = si === 0 ? 1 : 0; waterMat.uniforms.uCol.value.set(PAL.water[si]); riverMat.uniforms.uFlat.value = si === 0 ? 1 : 0;
   document.querySelectorAll('#styles button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.s === si)));
   recolorNew(si);
-  try { history.replaceState(null, '', '#' + ['ink', 'soft', 'painted'][si] + projHash()); } catch (e) {}
+  writeHash();
 }
 
 // ------------------------------------------------------------------ camera and input
 const cam = { yaw: 0.62, pitch: 0.25, dist: 15, tDist: 15 };
 let FOV0 = 46;
 const keys = new Set(); let stickV = [0, 0], lookV = [0, 0], fpOn = false, GLASSM = null;
-addEventListener('keydown', e => { if (e.target.tagName === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return; keys.add(e.key.toLowerCase()); if ('123'.includes(e.key)) applyStyle(+e.key - 1); if ((e.key === 'r' || e.key === 'R') && !e.repeat) rollBoar(); if ((e.key === 'c' || e.key === 'C') && !e.repeat) sitBoar(); if ((e.key === 'e' || e.key === 'E') && !e.repeat) toggleCar(); if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault(); });
+addEventListener('keydown', e => { if (e.target.tagName === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return; keys.add(e.key.toLowerCase()); if ('1234'.includes(e.key)) setLook(+e.key - 1); if ((e.key === 'r' || e.key === 'R') && !e.repeat) rollBoar(); if ((e.key === 'c' || e.key === 'C') && !e.repeat) sitBoar(); if ((e.key === 'e' || e.key === 'E') && !e.repeat) toggleCar(); if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault(); });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());
 const ptrs = new Map(); let pinch = 0;
 canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; });
@@ -1572,7 +1612,8 @@ let runOn = false, hintOff = false; const bZoom = $('#bZoom'), hideHint = () => 
 $('#bSit').onclick = sitBoar; $('#bCar').onclick = toggleCar; $('#bRoll').onclick = rollBoar;
 $('#bRun').onclick = e => { runOn = !runOn; e.currentTarget.setAttribute('aria-pressed', String(runOn)); };
 bZoom.onclick = () => { const out = cam.tDist < 14; cam.tDist = out ? 27 : 3.6; cam.pitch = out ? 0.5 : 0.22; };
-document.querySelectorAll('#styles button').forEach(b => b.onclick = () => applyStyle(+b.dataset.s));
+document.querySelectorAll('#styles button').forEach(b => b.onclick = () => setLook(+b.dataset.s));
+document.querySelectorAll('#detail button').forEach(b => b.onclick = () => setLook(LOOK.s, b.dataset.d === (LOOK.s === 3 ? 'fine' : 'simple') ? 'auto' : b.dataset.d));
 const mkStick = (st, out) => { const knob = st.querySelector('i'); let id = null; const set = e => { const r = st.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / (r.width / 2), y = (e.clientY - r.top - r.height / 2) / (r.height / 2); const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } out[0] = x; out[1] = y; knob.style.transform = `translate(${x * 33}px,${y * 33}px)`; };
   st.addEventListener('pointerdown', e => { id = e.pointerId; st.setPointerCapture(id); set(e); }); st.addEventListener('pointermove', e => { if (e.pointerId === id) set(e); });
   const end = () => { id = null; out[0] = out[1] = 0; knob.style.transform = ''; }; st.addEventListener('pointerup', end); st.addEventListener('pointercancel', end); };
@@ -1746,7 +1787,7 @@ canvas.addEventListener('pointerdown', () => listOpen(false));
 let scale = 1, fpsT = 0, fpsN = 0, lastT = performance.now(), time = 0;
 function resize() { const w = innerWidth, h = innerHeight, k = Math.min(devicePixelRatio || 1, Math.sqrt(1.25e6 / (w * h))) * scale; FOV0 = camera.fov = w < h ? 64 : 46; RW = Math.max(2, Math.round(w * k)); RH = Math.max(2, Math.round(h * k));
   renderer.setPixelRatio(1); renderer.setSize(RW, RH, false); rtMain.setSize(RW, RH); rtGeo.setSize(RW, RH); camera.aspect = w / h; camera.updateProjectionMatrix();
-  const u = postMat.uniforms; u.px.value.set(1 / RW, 1 / RH); u.aspect.value = camera.aspect; u.tanH.value = Math.tan(camera.fov * Math.PI / 360); }
+  const u = postMat.uniforms; u.px.value.set(1 / RW, 1 / RH); u.aspect.value = camera.aspect; u.tanH.value = Math.tan(camera.fov * Math.PI / 360); if (LIB.on) LIB.mod.resize(); }
 addEventListener('resize', resize);
 const insideEnv = (x, z) => D.envs.some(e => x > e[0] - 0.4 && x < e[1] + 0.4 && z > e[2] - 0.4 && z < e[3] + 0.4);
 function frame(now) {
@@ -1782,21 +1823,23 @@ function frame(now) {
     camera.lookAt(boar.x, ty + 0.25, boar.z); }
   if (TL.on) { boar.root.visible = true; tlFrame(dt); }
   sky.position.copy(camera.position);
-  const S = STY[SI], SD = TL.on ? tlSun(S) : S.sun, sx = Math.round((TL.on ? TL.c[0] : boar.x) / 2) * 2, sz = Math.round((TL.on ? TL.c[2] : boar.z) / 2) * 2; sun.target.position.set(sx, hAt(sx, sz), sz); sun.position.set(sx + SD[0] * 150, hAt(sx, sz) + SD[1] * 150, sz + SD[2] * 150);
+  const S = LIB.sty || STY[SI], SD = TL.on ? tlSun(S) : S.sun, sx = Math.round((TL.on ? TL.c[0] : boar.x) / 2) * 2, sz = Math.round((TL.on ? TL.c[2] : boar.z) / 2) * 2; sun.target.position.set(sx, hAt(sx, sz), sz); sun.position.set(sx + SD[0] * 150, hAt(sx, sz) + SD[1] * 150, sz + SD[2] * 150);
   // life
   grassU.uTime.value = time; grassU.uBoar.value.set(boar.x, 0, boar.z); waterMat.uniforms.uTime.value = time; pondMat.uniforms.uTime.value = time;
   swayFoliage(time); moveClouds(time); moveSmoke(time); moveGulls(time); if (NEW) { moveSmoke2(time); moveSpray(time); }
   for (const s of SUITS) s.m.rotation.x = Math.sin(time * 1.4 + s.ph) * 0.12 + 0.05;
   // draw: colour pass, geometry pass, composite
+  if (LIB.on) LIB.mod.frame(time, dt); else {
   renderer.shadowMap.autoUpdate = true; camera.layers.set(0); renderer.setRenderTarget(rtMain); renderer.setClearColor(0x000000, 1); renderer.clear(); renderer.render(scene, camera);
   renderer.shadowMap.autoUpdate = false; for (const o of GEO) { o.mesh.material = o.gm; if (fpOn && o.mat === GLASSM) o.mesh.visible = false; } camera.layers.set(1); renderer.setRenderTarget(rtGeo); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, camera);
   for (const o of GEO) { o.mesh.material = o.mat; if (o.mat === GLASSM) o.mesh.visible = true; } camera.layers.set(0);
-  renderer.setRenderTarget(null); renderer.render(postScene, postCam);
+  renderer.setRenderTarget(null); renderer.render(postScene, postCam); }
   // adaptive resolution
   fpsN++; fpsT += dt; if (fpsT > 1.2) { const fps = fpsN / fpsT; fpsN = 0; fpsT = 0; if (time > 4) { if (fps < 26 && scale > 0.5) { scale *= 0.86; resize(); } else if (fps > 52 && scale < 1) { scale = Math.min(1, scale * 1.1); resize(); } } }
 }
-const hp = location.hash.slice(1).split('-'), hs = ['ink', 'soft', 'painted'].indexOf(hp[0]);
-applyStyle(hs < 0 ? 0 : hs); if (hp[1]) setProj(hp[1] === 'new' || hp[1] === 'sauna', hp[1] === 'new' || hp[1] === 'back'); resize(); moveClouds(0); moveSmoke(0);
+const hp = location.hash.slice(1).split('-'), hq = hp[0].split('.'), hs = ['ink', 'soft', 'painted', 'real'].indexOf(hq[0]);
+LOOK.s = Math.max(hs, 0); applyStyle(hs < 0 ? 0 : Math.min(hs, 2)); if (hs === 3 || hq[1]) setLook(hs < 0 ? 0 : hs, ['simple', 'fine'].includes(hq[1]) ? hq[1] : 'auto'); if (hp[1]) setProj(hp[1] === 'new' || hp[1] === 'sauna', hp[1] === 'new' || hp[1] === 'back'); resize(); moveClouds(0); moveSmoke(0);
+globalThis.WT = { THREE, scene, world, camera, renderer, sun, hemi, sky, cloudMesh, LIB, HOUSEG, OLDG, NEWG, OLDBK, BACKG, resize, boar, cam, setProj, setLook, get NEW() { return NEW; }, get BACKON() { return BACKON; } };
 $('#load').remove(); requestAnimationFrame(frame);
 </script>
 </body>
