@@ -94,7 +94,7 @@ var TLF = 1, TLG = 1, TLFB = 1, TLGB = 1, BBON = false, BACKON = false;      // 
 const D = await (await fetch('data.json')).json();
 
 // ------------------------------------------------------------------ helpers
-const LIB = { on: false, mod: null, sty: null };     // library mode (Realistic, Detailed): see the style switch
+const LIB = { on: false, mod: null, sty: null, euc: false };     // library mode (Realistic, Detailed): see the style switch
 let _s = 20261212;
 const rnd = () => { _s = _s + 0x6D2B79F5 | 0; let t = Math.imul(_s ^ _s >>> 15, 1 | _s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const R = (a, b) => a + rnd() * (b - a);
@@ -471,7 +471,7 @@ const farRecolor = (() => {
 })();
 
 // ------------------------------------------------------------------ house
-const BH = new Builder(), BR = new Builder(); let B = BH; globalThis.__cpB = BH;      // BH: the house, its oven and walls (the library builds these in Realistic and Detailed); BR: everything else
+const BH = new Builder(), BR = new Builder(), BT = new Builder(); let B = BH; globalThis.__cpB = BH;      // BH: the house, its oven and walls (the library builds these in Realistic and Detailed); BT: the trees' trunks (the library grows its own eucalyptus in Detailed); BR: everything else
 // one roof from the attic ridge down over the storage to the bread oven (the user's words and photos): almost one plane, only slightly flatter below the wing's south wall. RPL is its top surface, RUN the highest anything under it may reach
 const RT = 0.09, RZ0 = 16.15, RY0 = 4.52, RS = 0.4, RZK = 19.33, RYK = RY0 - RS * (RZK - RZ0), RS2 = 0.3, RPL = z => z < RZK ? RY0 - RS * (z - RZ0) : RYK - RS2 * (z - RZK), RUN = z => RPL(z) - RT - 0.012, RZAT = y => y >= RUN(RZK) ? RZ0 + (RY0 - RT - 0.012 - y) / RS : RZK + (RYK - RT - 0.012 - y) / RS2;
 function stFace(ax, s, key, a, b0, b1, c0, c1) {            // storage faces (metres): cut off whatever would stand above the roof's underside; true when handled here
@@ -677,19 +677,24 @@ const FOL = [];           // foliage blobs: {x,y,z,sx,sy,sz,rot,type,tone,sway}
 const TRUNKS = [];        // [x, z, r] for collisions
 const FLOW = [];          // small flower dots: {x,y,z,s,type}
 function tube(key, pts, rads, seg = 7) { for (let i = 0; i < pts.length - 1; i++) B.cyl(key, pts[i], pts[i + 1], rads[i], rads[i + 1], seg); }
+const EUCS = [];          // the trees (eucalyptus, and the pines): in Detailed the library grows its own eucalyptus in their places
 function eucalyptus(x, z) {
+  const B0 = B, f0 = FOL.length; B = BT;
   const g = hAt(x, z), H = R(12, 19), bx = R(-1.2, 1.2), bz = R(-1.2, 1.2), r0 = 0.1 + H * 0.012, at = k => [x + bx * k * k, g - 0.4 + H * k, z + bz * k * k];
   const ks = [0, 0.18, 0.4, 0.62, 0.82, 1]; tube('trunkEuc', ks.map(at), ks.map(k => r0 * (1 - 0.8 * k)));
   const n = 7 + (rnd() * 4 | 0), tone = rnd();
   for (let i = 0; i < n; i++) { const k = R(0.5, 1), b = at(k), an = R(0, 6.28), ln = R(1.0, 3.4) * (1.2 - 0.6 * k), tip = [b[0] + Math.cos(an) * ln, b[1] + ln * R(0.2, 0.7), b[2] + Math.sin(an) * ln];
     if (i < 4) B.cyl('trunkEuc', b, tip, 0.07, 0.03, 5); const s = R(0.95, 1.7); FOL.push({ x: tip[0], y: tip[1] + 0.3, z: tip[2], sx: s, sy: s * R(0.7, 0.95), sz: s * R(0.8, 1.1), rot: R(0, 6), type: tone < 0.5 ? 0 : 1, tone: R(0.9, 1.1), sway: H * k / 19 }); }
   const s = R(1.1, 1.6), t = at(1); FOL.push({ x: t[0], y: t[1] + 0.6, z: t[2], sx: s, sy: s, sz: s, rot: 0, type: 0, tone: 1.05, sway: 1 });
-  TRUNKS.push([x, z, r0 + 0.25]);
+  const tr = [x, z, r0 + 0.25]; TRUNKS.push(tr); B = B0;
+  for (let k = f0; k < FOL.length; k++) FOL[k].euc = true; EUCS.push({ x, z, H, dark: tone >= 0.5, trunk: tr });
 }
 function pine(x, z) {
+  const B0 = B, f0 = FOL.length; B = BT;
   const g = hAt(x, z), H = R(6.5, 10), r0 = 0.2; tube('trunkPine', [[x, g - 0.3, z], [x + 0.15, g + H * 0.5, z], [x + 0.3, g + H * 0.86, z + 0.1]], [r0, r0 * 0.7, r0 * 0.35]);
   for (let i = 0; i < 6; i++) { const k = 0.55 + i * 0.085, an = i * 2.4, rad = (1.05 - k) * 3.2, s = R(1.2, 1.7) * (1.25 - k * 0.5); FOL.push({ x: x + 0.3 * k + Math.cos(an) * rad, y: g + H * k, z: z + Math.sin(an) * rad, sx: s * 1.25, sy: s * 0.62, sz: s * 1.25, rot: R(0, 6), type: 2, tone: R(0.9, 1.1), sway: k * 0.5 }); }
-  FOL.push({ x: x + 0.3, y: g + H * 0.98, z: z + 0.1, sx: 1.5, sy: 1.1, sz: 1.5, rot: 0, type: 2, tone: 1.08, sway: 0.5 }); TRUNKS.push([x, z, 0.45]);
+  FOL.push({ x: x + 0.3, y: g + H * 0.98, z: z + 0.1, sx: 1.5, sy: 1.1, sz: 1.5, rot: 0, type: 2, tone: 1.08, sway: 0.5 }); const tr = [x, z, 0.45]; TRUNKS.push(tr); B = B0;
+  for (let k = f0; k < FOL.length; k++) FOL[k].euc = true; EUCS.push({ x, z, H: 12 + (H - 6.5) * 1.5, dark: false, trunk: tr, pine: true });      // in Detailed a eucalyptus stands here instead
 }
 const BUSHES = [];        // where the round bushes stand: in Realistic and Detailed the library grows flowers there instead
 function bush(x, z, gorse) { const f0 = FOL.length, g = hAt(x, z), n = 3 + (rnd() * 3 | 0); for (let i = 0; i < n; i++) { const s = R(0.5, 1.0), bx = x + R(-0.8, 0.8), bz = z + R(-0.8, 0.8), by = hAt(bx, bz) + s * 0.45; FOL.push({ x: bx, y: by, z: bz, sx: s * 1.15, sy: s * 0.8, sz: s * 1.15, rot: R(0, 6), type: 3, tone: R(0.85, 1.12), sway: 0.05 });
@@ -793,13 +798,13 @@ const nearItem = (x, z, d) => rdist(x, z, [HX - 1, HX + 1, HZ - 2, HZ + 2]) < d 
     for (let i = 0; i < 160; i++) { const k = 2 + (rnd() * (RIV.length - 4) | 0), p = RIV[k]; if (!inT(p.x, p.z)) continue; const [nx, nz] = side(k), u = (rnd() < 0.5 ? -1 : 1) * p.hw * R(0.55, 1.0), x = p.x + nx * u + R(-0.2, 0.2), z = p.z + nz * u + R(-0.2, 0.2), s = R(0.05, 0.12);
       B.ball('rock', [x, p.wl - 0.03, z], s * 1.3, s * 0.6, s, 0); } }
 }
-const HOUSEG = new THREE.Group(); world.add(HOUSEG); const HOUSEM = [...BH.build(HOUSEG), ...BR.build(world)];
+const HOUSEG = new THREE.Group(); world.add(HOUSEG); const EUCG = new THREE.Group(); world.add(EUCG); const HOUSEM = [...BH.build(HOUSEG), ...BR.build(world), ...BT.build(EUCG)];
 
 const foliage = new THREE.InstancedMesh(blobGeo, M('white'), FOL.length); reg(foliage); world.add(foliage);
 const flowers = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), M('white3'), FLOW.length); reg(flowers, { outline: false, cast: false }); world.add(flowers); flowers.userData.libHide = true;
 { const m = new THREE.Matrix4(), q = new THREE.Quaternion(); FLOW.forEach((f, i) => { m.compose(V3(f.x, f.y, f.z), q, V3(f.s, f.s * 0.8, f.s)); flowers.setMatrixAt(i, m); }); }
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = V3(), _sc = V3(), _c = new THREE.Color();
-function swayFoliage(t) { const nw = typeof NEW !== 'undefined' && NEW; for (let i = 0; i < FOL.length; i++) { const f = FOL[i], w = f.sway * 0.28, ph = f.x * 0.21 + f.z * 0.17; const on = f.bk ? BACKON : nw, hk = on && f.hidNew ? (f.bk ? TLFB : TLF) : 0; if (hk >= 0.999 || ((f.house || f.bush) && LIB.on)) { foliage.setMatrixAt(i, _m.makeScale(0, 0, 0)); continue; } _p.set(f.x + (Math.sin(t * 0.9 + ph) + 0.4 * Math.sin(t * 2.3 + ph * 1.7)) * w, f.y + (on && f.dyNew || 0) * (f.bk ? TLGB : TLG), f.z + Math.cos(t * 0.7 + ph) * w * 0.6); _e.set(0, f.rot, Math.sin(t * 1.1 + ph) * 0.05 * f.sway); _q.setFromEuler(_e); _sc.set(f.sx, f.sy, f.sz).multiplyScalar(1 - hk); _m.compose(_p, _q, _sc); foliage.setMatrixAt(i, _m); } foliage.instanceMatrix.needsUpdate = true; }
+function swayFoliage(t) { const nw = typeof NEW !== 'undefined' && NEW; for (let i = 0; i < FOL.length; i++) { const f = FOL[i], w = f.sway * 0.28, ph = f.x * 0.21 + f.z * 0.17; const on = f.bk ? BACKON : nw, hk = on && f.hidNew ? (f.bk ? TLFB : TLF) : 0; if (hk >= 0.999 || ((f.house || f.bush || (f.euc && LIB.euc)) && LIB.on)) { foliage.setMatrixAt(i, _m.makeScale(0, 0, 0)); continue; } _p.set(f.x + (Math.sin(t * 0.9 + ph) + 0.4 * Math.sin(t * 2.3 + ph * 1.7)) * w, f.y + (on && f.dyNew || 0) * (f.bk ? TLGB : TLG), f.z + Math.cos(t * 0.7 + ph) * w * 0.6); _e.set(0, f.rot, Math.sin(t * 1.1 + ph) * 0.05 * f.sway); _q.setFromEuler(_e); _sc.set(f.sx, f.sy, f.sz).multiplyScalar(1 - hk); _m.compose(_p, _q, _sc); foliage.setMatrixAt(i, _m); } foliage.instanceMatrix.needsUpdate = true; }
 swayFoliage(0);
 
 // ------------------------------------------------------------------ grass
@@ -1477,7 +1482,8 @@ function poseBoar(b, t, dt) {
   const f = 0.4 * b.scale, sl = surf(b.x - Math.sin(b.yaw) * f, b.z - Math.cos(b.yaw) * f, b)[0] - surf(b.x + Math.sin(b.yaw) * f, b.z + Math.cos(b.yaw) * f, b)[0];
   if (kind === 1) { b.root.position.set(b.x, WL - 0.5 * b.scale + Math.sin(t * 2.2 + b.scale * 7) * 0.025, b.z); b.root.rotation.set(-0.12, b.yaw, 0, 'YXZ'); b.head.rotation.x = -0.25; return; }
   b.root.position.set(b.x, g, b.z); b.root.rotation.set(kind === 2 ? 0 : Math.atan2(sl, 2 * f) * (1 - b.roll), b.yaw, 0, 'YXZ'); }
-function walkable(x, z, rad, skipH) { if (!inPoly(x, z) || x > TX1 - 6 || z > TZ1 - 6 || x < TX0 + 6 || z < TZ0 + 6) return false; for (let i = 0; i < SOLIDS.length; i++) if (!(skipH && i < 3) && rdist(x, z, SOLIDS[i]) < rad) return false; for (const t of TRUNKS) if (!t.hid && !(t.bush && LIB.on) && Math.hypot(x - t[0], z - t[1]) < t[2] + rad * 0.5) return false; if (NEW && newBlocked(x, z, rad)) return false; if (backBlocked(x, z, rad)) return false; for (const c of CARS) if (carDist(c, x, z) < rad * 0.8) return false; return true; }
+// the walk goes to the edge of the map (woods, street and field included), not only to the property's boundary
+function walkable(x, z, rad, skipH) { if (x > TX1 - 3 || z > TZ1 - 3 || x < TX0 + 3 || z < TZ0 + 3) return false; for (let i = 0; i < SOLIDS.length; i++) if (!(skipH && i < 3) && rdist(x, z, SOLIDS[i]) < rad) return false; for (const t of TRUNKS) if (!t.hid && !(t.bush && LIB.on) && Math.hypot(x - t[0], z - t[1]) < t[2] + rad * 0.5) return false; if (NEW && newBlocked(x, z, rad)) return false; if (backBlocked(x, z, rad)) return false; for (const c of CARS) if (carDist(c, x, z) < rad * 0.8) return false; return true; }
 // in and around the house (b.hf: the floor the body stands on, null outside): walls block, floors carry, 40 cm up or down at a step
 const HSTEP = 0.4, HM = 0.6;
 function hHits(x, z, f, r) { for (const b of HB) if (x + r > b[0] && x - r < b[1] && z + r > b[2] && z - r < b[3] && b[5] > f + HSTEP && b[4] < f + 0.95) return true; return false; }
@@ -1842,7 +1848,7 @@ function frame(now) {
 }
 const hp = location.hash.slice(1).split('-'), hq = hp[0].split('.'), hs = ['ink', 'soft', 'painted', 'real'].indexOf(hq[0]);
 LOOK.s = Math.max(hs, 0); applyStyle(hs < 0 ? 0 : Math.min(hs, 2)); if (hs === 3 || hq[1]) setLook(hs < 0 ? 0 : hs, ['simple', 'fine'].includes(hq[1]) ? hq[1] : 'auto'); if (hp[1]) setProj(hp[1] === 'new' || hp[1] === 'sauna', hp[1] === 'new' || hp[1] === 'back'); resize(); moveClouds(0); moveSmoke(0);
-globalThis.WT = { THREE, scene, world, camera, renderer, sun, hemi, sky, cloudMesh, LIB, HOUSEG, OLDG, NEWG, OLDBK, BACKG, resize, boar, cam, setProj, setLook, BUSHES, FOL, get NEW() { return NEW; }, get BACKON() { return BACKON; } };
+globalThis.WT = { THREE, scene, world, camera, renderer, sun, hemi, sky, cloudMesh, LIB, HOUSEG, OLDG, NEWG, OLDBK, BACKG, resize, boar, cam, setProj, setLook, BUSHES, FOL, EUCG, EUCS, get NEW() { return NEW; }, get BACKON() { return BACKON; } };
 $('#load').remove(); requestAnimationFrame(frame);
 </script>
 </body>

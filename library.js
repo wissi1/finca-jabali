@@ -4,12 +4,14 @@
 //
 // The library builds what it has: the ground, the stream with its stones, the grass or the meadow, the far land and sea, the house
 // with its oven, walls and the ground round it, and in the new design the vaults, the relax room and the pond. The walkthrough keeps
-// the rest (granary, trees, carport, walls on the field, tents, vehicles, the jabalí family, gulls) and gives it the library's materials.
+// the rest (granary, carport, walls on the field, tents, vehicles, the jabalí family, gulls) and gives it the library's materials.
+// In Detailed the trees are the library's too: eucalyptus of different shapes where the walkthrough's eucalyptus and pines stand,
+// with leaves that fall and stay.
 // The scene is drawn with the library's renderers: realisticRendering in Realistic, drawnRendering and outlines in the drawn styles.
 import * as THREE from 'three';
 import {
   build, defaults, createMaterials, realisticRendering, drawnRendering, addOutlines, STYLES, PAL, Builder, isFine,
-  SITE_ORIGIN, hAt, hAtNew, groundMesh, streamSurface, streamStones, wetStones, meadow, grassTufts, farLand, plantInstances, makeRng,
+  SITE_ORIGIN, hAt, hAtNew, groundMesh, streamSurface, streamStones, wetStones, meadow, grassTufts, farLand, plantInstances, makeRng, eucalyptusForest, mouldRadius,
 } from '../finca-jabali-three/lib/index.js';
 import { TX0, TX1, TZ0, TZ1 } from '../finca-jabali-three/lib/objects/terrain/site.js';
 import pond, { pondMeadowKeep, pondWet } from '../finca-jabali-three/lib/objects/terrain/pond.js';
@@ -57,24 +59,33 @@ function buildSite(mats, detail, NEW, W) {
   const water = streamSurface(mats); G.add(water); ups.push(water.userData.update);
   const B = new Builder(); B.fine = fine; const film = mats.real && fine ? wetStones(B) : null;
   stones = [...stones, ...streamStones(B, { seed: 1 })]; B.build(G, mats); const fm = film?.(); if (fm) G.add(fm);
-  const region = [TX0, TX1, TZ0, TZ1], keep = NEW ? pondMeadowKeep(stones) : null;
+  // the wood: the library's eucalyptus where the walkthrough's trees stand, pines included (those the new design fells left out); little grows at their feet
+  const eucs = fine ? W.EUCS.filter(e => !e.trunk.hid).map(e => ({ x: e.x, z: e.z, s: 0.82 + (e.H - 12) / 7 * 0.32 })) : [];
+  const bare = (x, z) => { for (const e of eucs) { const d = Math.hypot(e.x - x, e.z - z); if (d < 3.2) return Math.abs(Math.sin(x * 127.1 + z * 311.7) * 43758.5453) % 1 > 0.08 + 0.92 * Math.pow(d / 3.2, 1.6); } return false; };
+  const region = [TX0, TX1, TZ0, TZ1], pk = NEW ? pondMeadowKeep(stones) : null, keep = eucs.length ? (x, z) => (!pk || pk(x, z)) && !bare(x, z) : pk;
   const grass = fine ? meadow(mats, { region, density: 1, seed: 1, keep, heightAt, wet: NEW ? pondWet : null, stones })
     : grassTufts(mats, { centre: [12, 20], radius: 47, density: 0.5, seed: 1, region, keep, heightAt });
   G.add(grass); ups.push(grass.userData.update);
   const fl = flowerPatches(mats, W, heightAt); G.add(fl); ups.push(fl.userData.update);
+  if (fine) {
+    const wood = eucalyptusForest(mats, eucs, { groundAt: heightAt, swap: 30, litter: 170, falling: 3, keep: 30, mould: true, variants: 10, seed: 3 });
+    G.add(wood); ups.push(wood.userData.update);
+  }
   G.add(farLand(mats));
-  return { G, ups: ups.filter(Boolean) };
+  return { G, ups: ups.filter(Boolean), euc: fine };
 }
 
 const S = { key: '', mats: null, site: null, look: null, outlines: null, style: 0, swapped: new Map(), hidden: new Map() };
 let W = null;
 
-const disposeTree = o => o.traverse(m => { if (m.isMesh || m.isPoints || m.isLine) m.geometry?.dispose(); });
+const disposeTree = o => o.traverse(m => { if ((m.isMesh || m.isPoints || m.isLine) && !m.geometry?.userData.shared) m.geometry?.dispose(); });
 
 function hideWalkthrough() {
   const hide = o => { if (!S.hidden.has(o)) S.hidden.set(o, o.visible); o.visible = false; };
   W.world.traverse(o => { if (o.userData.libHide) hide(o); });
   [W.HOUSEG, W.OLDG, W.NEWG, W.OLDBK].forEach(hide);
+  if (S.site?.euc) hide(W.EUCG);
+  W.LIB.euc = !!S.site?.euc;
   if (S.style === 3) { hide(W.sky); hide(W.cloudMesh); }
 }
 function showWalkthrough() {
@@ -105,6 +116,7 @@ function dropLook() {
 function dropSite() {
   restoreMaterials(); showWalkthrough();
   if (S.site) { S.site.G.removeFromParent(); disposeTree(S.site.G); S.site = null; }
+  W.LIB.euc = false;
   S.mats?.dispose(); S.mats = null; S.key = '';
 }
 
