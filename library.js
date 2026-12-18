@@ -1,6 +1,7 @@
-// Library mode for the walkthrough: the Realistic style and the detailed builds, from the object library in ../finca-jabali-three.
-// Local only: the library sits next to this repo, so serve the folder that holds both: python3 serve-local.py, then
-// http://localhost:8650/finca-jabali/ (#real for Realistic, #ink.fine for Ink detailed, -sauna / -new for the projects).
+// Library mode for the walkthrough: the Realistic style and the detailed builds, from the object library in ./lib
+// (a copy of the library's lib/ folder; sync-lib.sh refreshes it from ../finca-jabali-three).
+// #real for Realistic, #ink.fine for Ink detailed, -sauna / -new for the projects. Locally: python3 serve-local.py, then
+// http://localhost:8650/finca-jabali/
 //
 // The library builds what it has: the ground, the stream with its stones, the grass or the meadow, the far land and sea, the house
 // with its oven, walls and the ground round it, and in the new design the vaults, the relax room and the pond. The walkthrough keeps
@@ -12,9 +13,9 @@ import * as THREE from 'three';
 import {
   build, defaults, createMaterials, realisticRendering, drawnRendering, addOutlines, STYLES, PAL, Builder, isFine,
   SITE_ORIGIN, hAt, hAtNew, groundMesh, streamSurface, streamStones, wetStones, meadow, grassTufts, farLand, plantInstances, makeRng, eucalyptusForest, mouldRadius,
-} from '../finca-jabali-three/lib/index.js';
-import { TX0, TX1, TZ0, TZ1 } from '../finca-jabali-three/lib/objects/terrain/site.js';
-import pond, { pondMeadowKeep, pondWet } from '../finca-jabali-three/lib/objects/terrain/pond.js';
+} from './lib/index.js';
+import { TX0, TX1, TZ0, TZ1 } from './lib/objects/terrain/site.js';
+import pond, { pondMeadowKeep, pondWet } from './lib/objects/terrain/pond.js';
 
 const HOUSE_GROUND = [-6, 25, 4, 28];
 

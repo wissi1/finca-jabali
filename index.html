@@ -1557,7 +1557,7 @@ const postScene = new THREE.Scene(), postCam = new THREE.OrthographicCamera(-1, 
 
 // ------------------------------------------------------------------ style switch
 // LOOK: s the style (3 Realistic), d the detail: 'auto' follows the style (detailed in Realistic only), 'simple' or 'fine'.
-// Realistic and Detailed come from the object library next to this repo (../finca-jabali-three), loaded the first time they are asked for
+// Realistic and Detailed come from the object library in lib/ (a copy; see sync-lib.sh), loaded the first time they are asked for
 // (library.js): it builds the ground, stream, pond, house and vaults from the library and draws the scene with the library's renderers.
 let LOOK = { s: 0, d: 'auto' };
 // The timelapses build with the walkthrough's own ground, house and grass, which Realistic and Detailed replace by the library's
@@ -1584,7 +1584,7 @@ function setLook(s, d) {
     if (want || LIB.on) {
       document.body.classList.add('busy');
       try { LIB.mod ||= await import('./library.js'); await LIB.mod.set(WT, LOOK.s, detailOf(LOOK), want); }
-      catch (e) { const b = $('#err'); b.style.display = 'block'; b.textContent += 'Realistic / Detailed need the library next to this folder (../finca-jabali-three): ' + e.message + '\n'; LOOK = { s: Math.min(s, 2), d: 'auto' }; }
+      catch (e) { const b = $('#err'); b.style.display = 'block'; b.textContent += 'Realistic / Detailed could not load the object library (lib/): ' + e.message + '\n'; LOOK = { s: Math.min(s, 2), d: 'auto' }; }
       document.body.classList.remove('busy');
     }
     showLook(); writeHash();

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Serve the folder that holds this repo and the library (../finca-jabali-three) with caching off, for the walkthrough's
-Realistic style and detailed builds, which load the library from next door.
+"""Serve the folder that holds this repo with caching off, to try the walkthrough locally. The Realistic style and the
+detailed builds load the object library from lib/ (a copy; sync-lib.sh refreshes it from ../finca-jabali-three).
 
     python3 serve-local.py [port]      (default 8650, then open http://localhost:8650/finca-jabali/)
 """
