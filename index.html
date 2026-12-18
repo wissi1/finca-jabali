@@ -35,6 +35,7 @@
   #tl { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); width: min(600px, calc(100vw - 20px)); z-index: 3; }
   #tlCap { text-align: center; margin-bottom: 8px; pointer-events: none; }
   #tlCap b { display: inline-block; font: 700 17px/1.25 "Bricolage Grotesque", sans-serif; background: rgba(255, 251, 242, .86); padding: 7px 14px; border-radius: 12px; }
+  #tlCap i { display: table; margin: 6px auto 0; font-style: normal; font-size: 12px; background: rgba(255, 251, 242, .82); padding: 3px 10px; border-radius: 999px; }
   #tlCap span { display: inline-block; margin-left: 6px; font-size: 12.5px; background: #2a2433; color: #fff8ea; padding: 5px 10px; border-radius: 999px; vertical-align: 2px; }
   #tl .bar { position: static; align-items: center; border-radius: 999px; }
   #tlBar { flex: 1; min-width: 40px; accent-color: #c8452e; margin: 0 6px; }
@@ -78,7 +79,7 @@
 </div>
 <div id="proj" class="bar"><button id="bProj" aria-expanded="false" aria-controls="projList">Projects</button></div>
 <div id="projList" hidden><h2>Projects</h2><div class="pj"><b>Dig out round the house, dry-stone wall &amp; bridge</b><span>From the road, round the back of the house and along the north side, the slope is dug down to the ground floor; a new dry-stone wall holds the bank and a timber bridge leads from the attic door to the top of the wall.</span><div class="pjb"><button data-on="back" aria-pressed="false">Off</button><button data-p="back">Timelapse &#9654;</button></div></div><div class="pj"><b>Sauna, vaulted cellar &amp; pond</b><span>The outbuilding comes down, two stone barrel vaults are built in the pit, earth goes over them, the outbuilding goes back up, then the pond.</span><div class="pjb"><button data-on="sauna" aria-pressed="false">Off</button><button data-p="sauna">Timelapse &#9654;</button></div></div></div>
-<div id="tl" hidden><div id="tlCap"><b id="tlPh">Today</b><span id="tlWk"></span></div>
+<div id="tl" hidden><div id="tlCap"><b id="tlPh">Today</b><span id="tlWk"></span><i id="tlNote" hidden>Built in the Simple look · yours returns when you close</i></div>
   <div class="bar"><input id="tlBar" type="range" min="0" max="1000" value="0" aria-label="Build progress"><button id="tlPlay" aria-pressed="false">Construct &#9654;</button><button id="tlX" aria-label="Close timelapse">&#10005;</button></div></div>
 <div id="tools" class="bar"><button id="bRun" aria-pressed="false">Run</button><button id="bZoom">Zoom out</button></div>
 <div id="acts" class="bar" role="group" aria-label="Jabalí"><button id="bCar" hidden>Drive</button><button id="bSit">Sit</button><button id="bRoll">Roll</button></div>
@@ -1559,14 +1560,23 @@ const postScene = new THREE.Scene(), postCam = new THREE.OrthographicCamera(-1, 
 // Realistic and Detailed come from the object library next to this repo (../finca-jabali-three), loaded the first time they are asked for
 // (library.js): it builds the ground, stream, pond, house and vaults from the library and draws the scene with the library's renderers.
 let LOOK = { s: 0, d: 'auto' };
+// The timelapses build with the walkthrough's own ground, house and grass, which Realistic and Detailed replace by the library's
+// finished ones. So a timelapse plays in the Simple look (from Realistic: Painted), and TLLOOK is the look to come back to.
+let TLLOOK = null;
+const inTL = () => document.body.classList.contains('tl');
 const detailOf = L => L.d === 'auto' ? (L.s === 3 ? 'fine' : 'simple') : L.d;
-function writeHash() { const d = LOOK.d === 'auto' ? '' : '.' + LOOK.d; try { history.replaceState(null, '', '#' + (LOOK.s === 3 ? 'real' : ['ink', 'soft', 'painted'][SI]) + d + projHash()); } catch (e) {} }
+function writeHash() { const L = TLLOOK || LOOK, d = L.d === 'auto' ? '' : '.' + L.d; try { history.replaceState(null, '', '#' + (L.s === 3 ? 'real' : ['ink', 'soft', 'painted'][TLLOOK ? L.s : SI]) + d + projHash()); } catch (e) {} }
 function showLook() {
   document.querySelectorAll('#styles button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.s === LOOK.s)));
   document.querySelectorAll('#detail button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.d === detailOf(LOOK))));
+  $('#tlNote').hidden = !TLLOOK;
 }
 let lookBusy = Promise.resolve();
-function setLook(s, d = LOOK.d) {
+function setLook(s, d) {
+  d ??= (TLLOOK || LOOK).d;
+  if (inTL()) {      // while a timelapse plays: a look that needs the library waits until it closes, and its drawn, simple form shows now
+    if (s === 3 || detailOf({ s, d }) === 'fine') { TLLOOK = { s, d }; s = s === 3 ? SI : s; d = 'auto'; } else TLLOOK = null;
+  }
   LOOK = { s, d }; showLook();
   return lookBusy = lookBusy.then(async () => {
     applyStyle(Math.min(s, 2));         // the walkthrough's own style; under Realistic its painted colours (the library's Realistic style starts from them)
@@ -1621,7 +1631,7 @@ $('#bSit').onclick = sitBoar; $('#bCar').onclick = toggleCar; $('#bRoll').onclic
 $('#bRun').onclick = e => { runOn = !runOn; e.currentTarget.setAttribute('aria-pressed', String(runOn)); };
 bZoom.onclick = () => { const out = cam.tDist < 14; cam.tDist = out ? 27 : 3.6; cam.pitch = out ? 0.5 : 0.22; };
 document.querySelectorAll('#styles button').forEach(b => b.onclick = () => setLook(+b.dataset.s));
-document.querySelectorAll('#detail button').forEach(b => b.onclick = () => setLook(LOOK.s, b.dataset.d === (LOOK.s === 3 ? 'fine' : 'simple') ? 'auto' : b.dataset.d));
+document.querySelectorAll('#detail button').forEach(b => b.onclick = () => { const s = (TLLOOK || LOOK).s; setLook(s, b.dataset.d === (s === 3 ? 'fine' : 'simple') ? 'auto' : b.dataset.d); });
 const mkStick = (st, out) => { const knob = st.querySelector('i'); let id = null; const set = e => { const r = st.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / (r.width / 2), y = (e.clientY - r.top - r.height / 2) / (r.height / 2); const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } out[0] = x; out[1] = y; knob.style.transform = `translate(${x * 33}px,${y * 33}px)`; };
   st.addEventListener('pointerdown', e => { id = e.pointerId; st.setPointerCapture(id); set(e); }); st.addEventListener('pointermove', e => { if (e.pointerId === id) set(e); });
   const end = () => { id = null; out[0] = out[1] = 0; knob.style.transform = ''; }; st.addEventListener('pointerup', end); st.addEventListener('pointercancel', end); };
@@ -1769,7 +1779,9 @@ function tlFrame(dt) {
   const cg = hAt(camera.position.x, camera.position.z) + 1.2; if (camera.position.y < cg) camera.position.y = cg; camera.lookAt(C[0], C[1], C[2]);
 }
 function tlPlay(d) { TL.dir = d; const b = $('#tlPlay'); b.setAttribute('aria-pressed', String(d > 0)); b.innerHTML = d > 0 ? '&#10074;&#10074; Pause' : TL.t >= 1 ? 'Again &#9654;' : 'Construct &#9654;'; }
-function tlOpen(p) {
+async function tlOpen(p) {
+  if (TL.opening || TL.on) return;
+  if (LOOK.s === 3 || detailOf(LOOK) === 'fine') { const L = LOOK; TL.opening = true; listOpen(false); await setLook(L.s === 3 ? 2 : L.s, 'auto'); TLLOOK = L; TL.opening = false; showLook(); }
   if (car) getOut(true); tlPrep(); listOpen(false); const P = PROJ[p];
   TL.prev = [NEW, BACKON]; setProj(p === 'sauna' || NEW, p === 'back' || BACKON); TL.p = p; TL.dur = P.dur; TL.c = P.c; TL.on = true; TL.t = 0; TL.last = -1; TLK.g = TLK.f = null; document.body.classList.add('tl'); $('#tl').hidden = false;
   for (const b of [boar, ...PIGS]) { b.onBB = false; if (inZone(b.x, b.z) || b.lv) { b.lv = 0; b.x = 26.2 + (b === boar ? 0 : 1.2); b.z = 23.5; } }
@@ -1780,6 +1792,7 @@ function tlClose() {
   for (const o of [...TLSOL, ...TLOLD, ...TLOB, ...TLBSOL, ...TLBOLD]) o.m.geometry.setDrawRange(0, Infinity); TLPIT.visible = TLBASIN.visible = TLDIG.visible = TLFILL.visible = false; BGRAV.visible = true; if (TLPOND) { TLPOND.visible = true; TLPOND.position.y = 0; } for (const o of TLLATE) o.visible = true; if (REEDS.mesh) REEDS.mesh.count = REEDS.length;
   const S = STY[SI]; sun.intensity = S.sunI; skyMat.uniforms.sunDir.value.set(...S.sun).normalize();
   const sp = keep ? [NEW, BACKON] : TL.prev; setProj(sp[0], sp[1]); document.body.classList.remove('tl'); $('#tl').hidden = true; listOpen(true); cam.tDist = 15; cam.pitch = 0.3;
+  if (TLLOOK) { const L = TLLOOK; TLLOOK = null; setLook(L.s, L.d); } else showLook();
 }
 function listOpen(on) { $('#projList').hidden = !on; $('#bProj').setAttribute('aria-expanded', String(on)); }
 $('#bProj').onclick = () => listOpen($('#projList').hidden);
