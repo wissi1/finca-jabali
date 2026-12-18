@@ -76,7 +76,7 @@ function buildSite(mats, detail, NEW, W) {
     const wood = eucalyptusForest(mats, eucs, { groundAt: heightAt, mould: true, seed: 3, ...(lite ? { swap: 14, litter: 80, falling: 2, keep: 16, variants: 6, density: 0.6 } : { swap: 30, litter: 170, falling: 3, keep: 30, variants: 10 }) });
     G.add(wood); ups.push(wood.userData.update);
   }
-  G.add(farLand(mats));
+  G.add(farLand(mats, { sunk: 20 }));      // the site's ground covers all of it: no far land comes up through the stream's bed
   return { G, ups: ups.filter(Boolean), euc: fine };
 }
 
@@ -144,25 +144,42 @@ function makeLook() {
   resize();
 }
 
+// Every shader the new scene needs is compiled before its first frame is drawn (in the background, where the browser can):
+// left to the first frames, each material would hold the picture up the moment it first comes into view.
+async function warm() {
+  const { renderer, scene, camera } = W, target = S.style === 3 ? S.look.composer?.readBuffer : S.look.target, was = renderer.getRenderTarget();
+  if (!renderer.compileAsync) return;
+  try {
+    renderer.setRenderTarget(target || null);      // a program differs by where it draws to: these draw into the look's buffer
+    const ready = renderer.compileAsync(scene, camera);
+    renderer.setRenderTarget(was);
+    await Promise.race([ready, new Promise(r => setTimeout(r, 8000))]);
+  } catch (e) { renderer.setRenderTarget(was); }
+}
+
 /** Turns library mode on for style s (0 ink, 1 pastel, 2 painted, 3 realistic) and detail ('simple' or 'fine'), or off. */
 export async function set(wt, s, detail, on) {
   W = wt;
-  W.LIB.on = false;      // the walkthrough draws its own frames until the library's scene is ready
-  dropLook();
-  if (!on) { dropSite(); W.LIB.on = false; return; }
-  const key = `${s}|${detail}|${W.NEW}`;
-  if (key !== S.key) {
-    dropSite();
-    await new Promise(r => setTimeout(r, 30));      // let the page show that it is busy
-    S.style = s; S.mats = createMaterials(STYLES[s].id);
-    const t0 = performance.now();
-    S.site = buildSite(S.mats, detail, W.NEW, W); W.scene.add(S.site.G);
-    console.info(`library site (${STYLES[s].name}, ${detail}): built in ${Math.round(performance.now() - t0)} ms`);
-    S.key = key;
-  }
-  hideWalkthrough(); swapMaterials();
-  makeLook();
-  W.LIB.on = true;
+  W.LIB.on = false;
+  W.LIB.hold = on;       // the last picture stays on screen until the library's scene is built and its shaders are ready
+  try {
+    dropLook();
+    if (!on) { dropSite(); return; }
+    const key = `${s}|${detail}|${W.NEW}`;
+    if (key !== S.key) {
+      dropSite();
+      await new Promise(r => setTimeout(r, 30));      // let the page show that it is busy
+      S.style = s; S.mats = createMaterials(STYLES[s].id);
+      const t0 = performance.now();
+      S.site = buildSite(S.mats, detail, W.NEW, W); W.scene.add(S.site.G);
+      console.info(`library site (${STYLES[s].name}, ${detail}): built in ${Math.round(performance.now() - t0)} ms`);
+      S.key = key;
+    }
+    hideWalkthrough(); swapMaterials();
+    makeLook();
+    await warm();
+    W.LIB.on = true;
+  } finally { W.LIB.hold = false; }
 }
 
 /** After the walkthrough switches a project on or off: the new design has its own ground, house and vaults. */

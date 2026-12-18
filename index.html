@@ -95,7 +95,7 @@ var TLF = 1, TLG = 1, TLFB = 1, TLGB = 1, BBON = false, BACKON = false;      // 
 const D = await (await fetch('data.json')).json();
 
 // ------------------------------------------------------------------ helpers
-const LIB = { on: false, mod: null, sty: null, euc: false };     // library mode (Realistic, Detailed): see the style switch
+const LIB = { on: false, mod: null, sty: null, euc: false, hold: false };      // hold: the library is building its scene; the last picture stays until it is ready     // library mode (Realistic, Detailed): see the style switch
 let _s = 20261212;
 const rnd = () => { _s = _s + 0x6D2B79F5 | 0; let t = Math.imul(_s ^ _s >>> 15, 1 | _s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const R = (a, b) => a + rnd() * (b - a);
@@ -469,7 +469,7 @@ const groundCol = (() => { const col = new THREE.Color(); return (base, x, z) =>
 // far land and sea
 const farRecolor = (() => {
   const rings = [0, 34, 52, 64, 80, 104, 140, 190, 260, 360, 500, 700, 1000, 1500, 2300, 3600, 5200], SEG = 96, pos = [], idx = [], meta = [];
-  for (let ri = 0; ri < rings.length; ri++) for (let s = 0; s < SEG; s++) { const a = s / SEG * 6.2832, x = CX + Math.cos(a) * rings[ri], z = CZ + Math.sin(a) * rings[ri]; pos.push(x, farH(x, z), z); meta.push([x, z, rings[ri]]); }
+  for (let ri = 0; ri < rings.length; ri++) for (let s = 0; s < SEG; s++) { const a = s / SEG * 6.2832, x = CX + Math.cos(a) * rings[ri], z = CZ + Math.sin(a) * rings[ri]; { const k = clamp(Math.min(x - TX0, TX1 - x, z - TZ0, TZ1 - z) / 10, 0, 1); pos.push(x, farH(x, z) - 20 * k * k * (3 - 2 * k), z); } meta.push([x, z, rings[ri]]); }      // sunk under the site: 1.2 m below the ground its coarse triangles come up through the stream's bed
   for (let ri = 0; ri < rings.length - 1; ri++) for (let s = 0; s < SEG; s++) { const a = ri * SEG + s, b = ri * SEG + (s + 1) % SEG, c = a + SEG, d = b + SEG; idx.push(a, b, c, b, d, c); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(pos.length), 3)); g.setIndex(idx); g.computeVertexNormals();
   const m = reg(new THREE.Mesh(g, M('white2', { vertexColors: true, flatShading: true })), { cast: false }); world.add(m); m.userData.libHide = true;
@@ -1825,10 +1825,10 @@ addEventListener('keydown', e => { if (e.key === 'Escape') { if (TL.on) tlClose(
 canvas.addEventListener('pointerdown', () => listOpen(false));
 
 // ------------------------------------------------------------------ frame
-let scale = 1, fpsT = 0, fpsN = 0, lastT = performance.now(), time = 0, sizeDirty = false, upAt = 0, upWait = 5;
+let scale = 1, fpsT = 0, fpsN = 0, lastT = performance.now(), time = 0, sizeDirty = false, upAt = 0, upWait = 5, fpsFrom = 4;
 const PXMAX = LITE ? 0.72e6 : 1.25e6;      // the most pixels drawn, whatever the screen has
 function resize() { const w = innerWidth, h = innerHeight, k = Math.min(devicePixelRatio || 1, Math.sqrt(PXMAX / (w * h))) * scale; FOV0 = camera.fov = w < h ? 64 : 46; RW = Math.max(2, Math.round(w * k)); RH = Math.max(2, Math.round(h * k));
-  renderer.setPixelRatio(1); renderer.setSize(RW, RH, false); rtMain.setSize(RW, RH); rtGeo.setSize(RW, RH); camera.aspect = w / h; camera.updateProjectionMatrix();
+  renderer.setPixelRatio(1); if (canvas.width !== RW || canvas.height !== RH) renderer.setSize(RW, RH, false); rtMain.setSize(RW, RH); rtGeo.setSize(RW, RH); camera.aspect = w / h; camera.updateProjectionMatrix();      // (the canvas keeps its size if it has it: setting it empties the canvas)
   const u = postMat.uniforms; u.px.value.set(1 / RW, 1 / RH); u.aspect.value = camera.aspect; u.tanH.value = Math.tan(camera.fov * Math.PI / 360); if (LIB.on) LIB.mod.resize(); }
 addEventListener('resize', () => { sizeDirty = true; });      // sized at the start of the next frame, see frame()
 { const g = GLASSM = M('glass'); g.transparent = true; g.opacity = 0.32; g.depthWrite = false; }
@@ -1880,14 +1880,14 @@ function frame(now) {
   swayFoliage(time); moveClouds(time); moveSmoke(time); moveGulls(time); if (NEW) { moveSmoke2(time); moveSpray(time); }
   for (const s of SUITS) s.m.rotation.x = Math.sin(time * 1.4 + s.ph) * 0.12 + 0.05;
   // draw: colour pass, geometry pass, composite
-  if (LIB.on) LIB.mod.frame(time, dt); else {
+  if (LIB.hold) { fpsN = fpsT = 0; fpsFrom = time + 2.5; } else if (LIB.on) LIB.mod.frame(time, dt); else {
   renderer.shadowMap.autoUpdate = true; camera.layers.set(0); renderer.setRenderTarget(rtMain); renderer.setClearColor(0x000000, 1); renderer.clear(); renderer.render(scene, camera);
   renderer.shadowMap.autoUpdate = false; for (const o of GEO) { o.mesh.material = o.gm; if (o.mat === GLASSM) o.mesh.visible = false; } camera.layers.set(1); renderer.setRenderTarget(rtGeo); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, camera);
   for (const o of GEO) { o.mesh.material = o.mat; if (o.mat === GLASSM) o.mesh.visible = true; } camera.layers.set(0);
   renderer.setRenderTarget(null); renderer.render(postScene, postCam); }
   // adaptive resolution
   // slow frames: fewer pixels. Faster again only after a wait that doubles each time it had to step down, so it settles and does not go up and down
-  fpsN++; fpsT += dt; if (fpsT > 1.2) { const fps = fpsN / fpsT; fpsN = 0; fpsT = 0; if (time > 4 && !document.body.classList.contains('busy')) {
+  fpsN++; fpsT += dt; if (fpsT > 1.2) { const fps = fpsN / fpsT; fpsN = 0; fpsT = 0; if (time > fpsFrom) {      // not while a look is being built, nor in the first moments after: those frames are slow for another reason
     if (fps < 27 && scale > 0.5) { scale = Math.max(0.5, scale * 0.86); sizeDirty = true; upWait = Math.min(120, upWait * 2); upAt = time + upWait; }
     else if (fps > 52 && scale < 1 && time > upAt) { scale = Math.min(1, scale * 1.1); sizeDirty = true; upAt = time + 6; } } }
 }
