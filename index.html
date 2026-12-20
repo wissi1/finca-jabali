@@ -2071,7 +2071,8 @@ function frame(now) {
   swayFoliage(time); moveClouds(time); moveSmoke(time); moveGulls(time); if (NEW) { moveSmoke2(time); moveSpray(time); }
   for (const s of SUITS) s.m.rotation.x = Math.sin(time * 1.4 + s.ph) * 0.12 + 0.05;
   // draw: colour pass, geometry pass, composite
-  if (LIB.hold) { fpsN = fpsT = 0; fpsFrom = time + 2.5; } else if (LIB.on) LIB.mod.frame(time, dt); else {
+  if (LIB.hold || LIB.mod?.building()) { fpsN = fpsT = 0; fpsFrom = time + 2.5; }
+  if (LIB.hold) {} else if (LIB.on) LIB.mod.frame(time, dt); else {
   renderer.shadowMap.autoUpdate = true; camera.layers.set(0); renderer.setRenderTarget(rtMain); renderer.setClearColor(0x000000, 1); renderer.clear(); renderer.render(scene, camera);
   renderer.shadowMap.autoUpdate = false; for (const o of GEO) { o.mesh.material = o.gm; if (o.mat === GLASSM) o.mesh.visible = false; } camera.layers.set(1); renderer.setRenderTarget(rtGeo); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, camera);
   for (const o of GEO) { o.mesh.material = o.mat; if (o.mat === GLASSM) o.mesh.visible = true; } camera.layers.set(0);

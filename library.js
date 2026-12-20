@@ -203,10 +203,11 @@ async function warm() {
   } catch (e) { renderer.setRenderTarget(was); }
 }
 
-// Building a site takes longer than a frame (a second or more; on a phone several). So it is built in slices of about
-// SLICE ms, one per frame, beside the scene that is on screen, which keeps being drawn and walked through; the new site is
-// swapped in when it is complete. A newer set() call makes an older build stop where it is (JOB).
-const SLICE = 8;
+// Building a site takes longer than a frame (a second or more; on a phone several). So it is built in slices, one per frame,
+// beside the scene that is on screen, which keeps being drawn and walked through; the new site is swapped in when it is
+// complete. A slice is about as long as drawing a frame takes (at least SLICE ms, at most SLICE_MAX): where frames are slow,
+// a slice of 8 ms would stretch the build over half a minute. A newer set() call makes an older build stop where it is (JOB).
+const SLICE = 8, SLICE_MAX = 40;
 let JOB = 0;
 const nextFrame = () => new Promise(r => { requestAnimationFrame(() => r()); setTimeout(r, 100); });      // (a hidden page draws no frames)
 
@@ -224,13 +225,14 @@ export async function set(wt, s, detail, on, { hold = false } = {}) {
     if (hold) W.LIB.hold = true;
     S.building = true;
     const mats = track(createMaterials(STYLES[s].id)), out = {}, it = buildSite(mats, detail, W.NEW, W, out), times = [];
-    const t0 = performance.now(); let t = t0, r, frames = 1, longest = 0, piece = 0;
+    const t0 = performance.now(); let t = t0, r, frames = 1, longest = 0, piece = 0, slice = SLICE, draw = 16;
     for (;;) {
       const p0 = performance.now(); r = it.next(); const p1 = performance.now(); piece += p1 - p0;
       if (r.done) break;
       if (r.value) { times.push(`${r.value} ${Math.round(piece)}`); piece = 0; }
-      if (p1 - t > SLICE) {
-        longest = Math.max(longest, p1 - t); await nextFrame(); frames++;
+      if (p1 - t > slice) {
+        longest = Math.max(longest, p1 - t); const f0 = performance.now(); await nextFrame(); frames++;
+        draw = draw * 0.7 + (performance.now() - f0) * 0.3; slice = Math.min(SLICE_MAX, Math.max(SLICE, draw));      // the time the frame in between took
         if (job !== JOB) { it.return(); if (out.G) disposeTree(out.G); mats.dispose(); if (hold && !W.LIB.on) W.LIB.hold = false; return; }      // a newer call (or cancel) took over
         t = performance.now();
       }
