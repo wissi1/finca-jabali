@@ -1890,6 +1890,34 @@ const SHOTS = [
   { name: 'sauna', label: 'Inside the sauna', why: 'Switch on the sauna project first', need: () => NEW, abs: true, dur: 16, sun: [0.93, 0.26, 0.25], lens: 52, lensTall: 62, focus: ['at', 'at'], open: 1.0,        // inside the sauna: along the benches to the stove, the pond outside the arch
     eye: [[22.5, 17.0, -2.55], [23.2, 16.9, -2.6], [24.0, 16.7, -2.7]], at: [[25.8, 15.9, -3.1], [25.8, 15.8, -3.1], [25.9, 15.75, -3.05]] },
 ];
+// The shot from where you stand, made when it is chosen. Outdoors the camera starts low behind the jabalí and to one side,
+// glides past it and rises, ending on the view the way you were looking. The side and the size of the move are the first of
+// a few tries whose path keeps clear of buildings, trees, the pond and the stream; if none does, it pushes in from where the
+// camera already is. Indoors, through the jabalí's eyes, the camera pans slowly across the room and edges forward.
+const HERE = { name: 'here', label: 'From here', note: 'Around where you stand' };
+function hereShot() {
+  const d = camera.getWorldDirection(V3()), fl = Math.hypot(d.x, d.z) || 1, fx = d.x / fl, fz = d.z / fl, sun = s => [fx * 0.85 - s * fz * 0.4, 0.24, fz * 0.85 + s * fx * 0.4];
+  const E = camera.position, IN = !car && ((NEW && boar.lv) || (boar.hf != null && inFP(boar.x, boar.z)));
+  if (IN) {      // how far the jabalí could walk each way (moved as a stand-in), and the way that sees most of the room, the way you look preferred
+    const reach = a => { const dx = Math.cos(a), dz = Math.sin(a), p = { x: boar.x, z: boar.z, lv: boar.lv, st: boar.st, sa: boar.sa, hf: boar.hf, onBB: boar.onBB }; let r = 0;
+      for (; r < 7; r += 0.2) { const nx = p.x + dx * 0.2, nz = p.z + dz * 0.2; moveTo(p, nx, nz, 0.3); if (p.x !== nx || p.z !== nz || (p.lv || 0) !== (boar.lv || 0) || (p.hf == null) !== (boar.hf == null)) break; } return r; };
+    const a0 = Math.atan2(fz, fx); let best = a0, top = -1; for (let i = 0; i < 24; i++) { const a = a0 + i / 24 * 6.2832, v = reach(a) * (0.75 + 0.25 * Math.cos(a - a0)); if (v > top) { top = v; best = a; } }
+    const gx = Math.cos(best), gz = Math.sin(best), back = clamp(reach(best + Math.PI) - 0.3, 0, 1), go = clamp(reach(best) - 1, 0, 0.6), y = E.y + d.y / fl * 4 - 0.15;
+    const at = a => { const c = Math.cos(a), s = Math.sin(a); return [E.x + (gx * c - gz * s) * 4, E.z + (gz * c + gx * s) * 4, y]; }, ey = k => [E.x + gx * k, E.z + gz * k, E.y + (k + back) * 0.05];
+    return { ...HERE, abs: true, hide: true, dur: 14, sun: [gx * 0.85, 0.24, gz * 0.85], lens: 56, lensTall: 66, focus: ['at', 'at'], open: 1.0, eye: [ey(-back), ey((go - back) / 2), ey(go)], at: [at(-0.32), at(0), at(0.32)] };
+  }
+  const T = [boar.x, boar.z], P = (f, s, sd, h) => [T[0] + fx * f - sd * fz * s, T[1] + fz * f + sd * fx * s, h];
+  const plant = (x, z, w, hi) => TRUNKS.some(t => !t.hid && !(t.bush && (LIB.on || hi)) && Math.hypot(x - t[0], z - t[1]) < (t.bush ? 2 : t[2]) + w);      // a trunk or a bush there (a bush's leaves reach 2 m from its middle; w: room round it)
+  const free = (x, z, hi) => !insideEnv(x, z) && walkable(x, z, 0.45) && !plant(x, z, 0.6, hi) && !(NEW && pondD(x, z) < 0.8) && wadeAt(x, z) <= hAt(x, z) + 0.01;
+  for (const [k, hi] of [[1], [0.7], [0.45], [1, 1], [0.7, 1]]) for (const sd of [1, -1]) {      // hi: from above the bushes
+    const eye = hi ? [P(-4.5 * k, 3.2 * k, sd, 2.4), P(-1.5 * k, 2.4 * k, sd, 2.6), P(1.2 * k, 1.6 * k, sd, 3.2)] : [P(-4.5 * k, 3.2 * k, sd, 0.5), P(-1.5 * k, 2.4 * k, sd, 0.9), P(1.2 * k, 1.6 * k, sd, 1.8)];
+    let ok = true; for (let i = 0; i <= 16 && ok; i++) { const u = i / 16, x = bez(eye, u, 0), z = bez(eye, u, 1); ok = free(x, z, hi); for (let j = 1; j < 6 && ok; j++) { const lx = x + (T[0] - x) * j / 6, lz = z + (T[1] - z) * j / 6; ok = !insideEnv(lx, lz) && !plant(lx, lz, 0.1, hi); } }      // and nothing between it and the jabalí
+    if (ok) return { ...HERE, dur: 18, sun: sun(-sd), lens: 38, lensTall: 52, focus: ['at', 'at'], eye, at: [[T[0], T[1], 0.55], P(7, 0, 1, 1.0), P(30, 0, 1, 2.2)] };
+  }
+  const B = [E.x + (T[0] - E.x) * 0.55, E.z + (T[1] - E.z) * 0.55], A = (f, h) => { const x = T[0] + fx * f, z = T[1] + fz * f; return [x, z, smoothH(x, z) + h]; };
+  return { ...HERE, abs: true, dur: 14, sun: sun(1), lens: 40, lensTall: 54, focus: ['at', 'at'],
+    eye: [[E.x, E.z, E.y], [(E.x + B[0]) / 2, (E.z + B[1]) / 2, E.y - 0.3], [B[0], B[1], Math.max(E.y - 0.8, hAt(B[0], B[1]) + 0.9)]], at: [A(0, 0.55), A(4, 0.9), A(12, 1.6)] };
+}
 const CINE = { on: false, busy: false, quit: false, pause: false, sky: 0.6, t: 0, list: SHOTS, k: 0, shot: SHOTS[0], sun: SHOTS[0].sun, c: [9, 30], focus: 8, was: null };      // pause: holds the shot still (for trying things out)
 const cineH = () => innerWidth / innerHeight > 1.6 ? Math.min(innerHeight, Math.round(innerWidth / 2.39)) : innerHeight;      // the wide format, where the screen is wide
 const _ce = V3(), _ca = V3(), _cs = V3(), bez = (P, u, i) => (1 - u) * (1 - u) * P[0][i] + 2 * u * (1 - u) * P[1][i] + u * u * P[2][i];
@@ -1902,7 +1930,7 @@ function cineFrame(dt) {
   const fv = innerWidth < innerHeight ? S.lensTall : S.lens; if (camera.fov !== fv || camera.near !== 0.25) { camera.fov = fv; camera.near = 0.25; camera.updateProjectionMatrix(); postMat.uniforms.near.value = 0.25; postMat.uniforms.tanH.value = Math.tan(fv * Math.PI / 360); }
   const reach = _ca.distanceTo(_ce), far = Math.min(16, reach), d = _ca.sub(_ce).normalize(); CINE.c[0] = ex + d.x * far; CINE.c[1] = ez + d.z * far;      // the shadows' middle: ahead of the camera
   const f0 = S.focus[0] === 'at' ? reach : S.focus[0], f1 = S.focus[1] === 'at' ? reach : S.focus[1]; CINE.focus = f0 + (f1 - f0) * sstep(0.12, 0.62, u);
-  boar.root.visible = true;
+  boar.root.visible = !S.hide;
   if (CINE.t >= S.dur - 0.7 && !CINE.busy) { if (CINE.k + 1 < CINE.list.length) cineCut(); else cineStop(); }
 }
 // the light of the shot: the sun low and warm where the shot wants it, and haze up to the horizon
@@ -1926,8 +1954,9 @@ const cineFree = () => { CINE.busy = false; if (CINE.quit) { CINE.quit = false; 
 // only: one shot by its name, for trying it out; otherwise every shot whose project is switched on
 async function cineStart(only) {
   if (CINE.on || CINE.busy || TL.on || TL.opening) return; CINE.busy = true; CINE.quit = false;
+  const here = only === 'here' && hereShot();      // (where you stand now, before the fade)
   await lookBusy; $('#cineFade').classList.add('on'); await waitMs(650);
-  CINE.list = only ? SHOTS.filter(s => s.name === only) : SHOTS.filter(s => !s.need || s.need()); if (!CINE.list.length) CINE.list = [SHOTS[0]];
+  CINE.list = here ? [here] : only ? SHOTS.filter(s => s.name === only) : SHOTS.filter(s => !s.need || s.need()); if (!CINE.list.length) CINE.list = [SHOTS[0]];
   CINE.on = true; listOpen(false); cineShot(0);
   document.body.classList.add('cine'); document.documentElement.style.setProperty('--cine-h', cineH() + 'px'); sizeDirty = true;
   await waitMs(450);      // the first frames are drawn under black: the film pass compiles there
@@ -1952,6 +1981,7 @@ function cineMenu(on) {
   const m = $('#cineList'); $('#bCine').setAttribute('aria-expanded', String(on)); m.hidden = !on; if (!on) return;
   listOpen(false); const ok = s => !s.need || s.need(), all = SHOTS.filter(ok);
   m.innerHTML = '<h2>Cinematic</h2>' + (all.length > 1 ? `<button data-shot=""><b>All shots</b><span>${all.length} shots, ${all.reduce((a, s) => a + s.dur, 0)} seconds</span></button>` : '')
+    + `<button data-shot="here"><b>${HERE.label}</b><span>${HERE.note}</span></button>`
     + SHOTS.map(s => `<button data-shot="${s.name}"${ok(s) ? '' : ' disabled'}><b>${s.label}</b><span>${ok(s) ? s.dur + ' seconds' : s.why}</span></button>`).join('');
   m.querySelectorAll('button').forEach(b => b.onclick = () => { cineMenu(false); cineStart(b.dataset.shot); });
 }
@@ -2086,7 +2116,7 @@ function frame(now) {
 }
 const hp = location.hash.slice(1).split('-'), hq = hp[0].split('.'), hs = ['ink', 'soft', 'painted', 'real'].indexOf(hq[0]);
 LOOK.s = Math.max(hs, 0); applyStyle(hs < 0 ? 0 : Math.min(hs, 2)); showLook(); if (hs === 3 || hq[1]) setLook(hs < 0 ? 0 : hs, ['simple', 'fine'].includes(hq[1]) ? hq[1] : 'auto'); if (hp[1]) setProj(hp[1] === 'new' || hp[1] === 'sauna', hp[1] === 'new' || hp[1] === 'back'); resize(); moveClouds(0); moveSmoke(0);
-globalThis.WT = { THREE, scene, world, camera, renderer, sun, hemi, sky, cloudMesh, LIB, LITE, SOFT, CINE, SHOTS, cineStart, cineStop, HOUSEG, OLDG, NEWG, OLDBK, BACKG, resize, boar, cam, setProj, setLook, BUSHES, FOL, EUCG, EUCS, get NEW() { return NEW; }, get BACKON() { return BACKON; } };
+globalThis.WT = { THREE, scene, world, camera, renderer, sun, hemi, sky, cloudMesh, LIB, LITE, SOFT, CINE, SHOTS, cineStart, cineStop, hereShot, HOUSEG, OLDG, NEWG, OLDBK, BACKG, resize, boar, cam, setProj, setLook, BUSHES, FOL, EUCG, EUCS, get NEW() { return NEW; }, get BACKON() { return BACKON; } };
 $('#load').remove(); requestAnimationFrame(frame);
 </script>
 </body>
