@@ -16,22 +16,37 @@
   button:hover { background: rgba(42, 36, 51, .09); }
   button:focus-visible { outline: 2px solid #c8452e; outline-offset: 1px; }
   button[aria-pressed="true"] { background: #2a2433; color: #fff8ea; }
-  #styles { top: 10px; left: 50%; transform: translateX(-50%); }
-  #detail { top: 54px; left: 50%; transform: translateX(-50%); }
-  body.busy #styles, body.busy #detail { opacity: .55; pointer-events: none; }
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; margin: 0 4px 6px; padding: 3px; background: rgba(42, 36, 51, .06); border-radius: 11px; }
+  .seg button { border-radius: 8px; padding: 9px 6px; }
+  #styles { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+  #styles button { display: flex; align-items: center; gap: 8px; text-align: left; padding: 8px 9px; }
+  #styles i { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(42, 36, 51, .25); }
+  #styles [data-s="0"] i { background: radial-gradient(circle at 35% 35%, #fbf5e6 0 38%, #1b1830 40% 46%, #f0e6cf 48%); }
+  #styles [data-s="1"] i { background: linear-gradient(135deg, #f6d6d0, #cfe3d4 55%, #d9d4ef); }
+  #styles [data-s="2"] i { background: linear-gradient(135deg, #e7a96a, #8fae6a 55%, #6f8fb5); }
+  #styles [data-s="3"] i { background: linear-gradient(180deg, #b9cfe0 0 40%, #6f8a4e 42%, #4d6436); }
+  button.building::after { content: ''; flex: none; width: 10px; height: 10px; margin-left: auto; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; }
+  .seg button.building::after { display: inline-block; margin-left: 7px; vertical-align: -2px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  body.busy #styles button:not(.building), body.busy #detail button:not(.building) { opacity: .5; }
+  #lookNote { margin: -2px 10px 8px; font-size: 12px; opacity: .7; }
   #tools { right: 10px; bottom: 10px; }
   #acts { right: 10px; bottom: 58px; }
   #bRun { display: none; }
   [hidden] { display: none !important; }
   #proj { top: 10px; right: 10px; }
+  #bProj { display: flex; align-items: center; gap: 7px; }
+  #bProj svg { width: 16px; height: 16px; transition: transform .35s; }
   #bProj[aria-expanded="true"] { background: #2a2433; color: #fff8ea; }
-  #projList { position: fixed; top: 58px; right: 10px; width: min(330px, calc(100vw - 20px)); background: rgba(255, 251, 242, .95); border: 1px solid rgba(42, 36, 51, .14); border-radius: 14px; padding: 6px; box-shadow: 0 8px 28px rgba(42, 36, 51, .2); z-index: 3; }
-  #projList h2 { font: 600 11px/1 "IBM Plex Sans", system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; opacity: .55; margin: 8px 10px 6px; }
+  #bProj[aria-expanded="true"] svg { transform: rotate(60deg); }
+  #projList { position: fixed; top: 58px; right: 10px; width: min(330px, calc(100vw - 20px)); max-height: calc(100dvh - 72px); overflow-y: auto; overscroll-behavior: contain; background: #fffbf2; border: 1px solid rgba(42, 36, 51, .14); border-radius: 14px; padding: 6px; box-shadow: 0 8px 28px rgba(42, 36, 51, .2); z-index: 3; }
+  #projList h2, #cineList h2 { font: 600 11px/1 "IBM Plex Sans", system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; opacity: .55; margin: 8px 10px 6px; }
   .pj { padding: 10px; } .pj + .pj { border-top: 1px solid rgba(42, 36, 51, .1); }
   .pjb { display: flex; gap: 6px; margin-top: 9px; } .pjb button { border: 1px solid rgba(42, 36, 51, .18); padding: 7px 12px; }
   .pjb button[data-on] { min-width: 54px; } .pjb button[data-on][aria-pressed="true"] { background: #c8452e; border-color: #c8452e; color: #fff8ea; }
-  #projList b { display: block; font: 700 15px/1.2 "Bricolage Grotesque", sans-serif; }
-  #projList span { display: block; font-size: 12px; opacity: .7; margin-top: 4px; line-height: 1.35; }
+  #projSec { border-top: 1px solid rgba(42, 36, 51, .1); margin-top: 4px; padding-top: 2px; }
+  #projSec .pj b { display: block; font: 700 15px/1.2 "Bricolage Grotesque", sans-serif; }
+  #projSec .pj span { display: block; font-size: 12px; opacity: .7; margin-top: 4px; line-height: 1.35; }
   #tl { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); width: min(600px, calc(100vw - 20px)); z-index: 3; }
   #tlCap { text-align: center; margin-bottom: 8px; pointer-events: none; }
   #tlCap b { display: inline-block; font: 700 17px/1.25 "Bricolage Grotesque", sans-serif; background: rgba(255, 251, 242, .86); padding: 7px 14px; border-radius: 12px; }
@@ -40,8 +55,19 @@
   #tl .bar { position: static; align-items: center; border-radius: 999px; }
   #tlBar { flex: 1; min-width: 40px; accent-color: #c8452e; margin: 0 6px; }
   #tlPlay[aria-pressed="true"] { background: #c8452e; color: #fff8ea; }
-  body.tl #proj, body.tl #stick, body.tl #look, body.tl #acts, body.tl #tools, body.tl #hint { display: none !important; }
+  body.tl #projSec, body.tl #stick, body.tl #look, body.tl #acts, body.tl #tools, body.tl #cineList, body.tl #hint { display: none !important; }
   @media (max-width: 520px) { #tlCap b { font-size: 15px; } #tl button { padding: 11px 11px; } }
+  body.cine { background: #000; }
+  body.cine .bar, body.cine #hint, body.cine #stick, body.cine #look, body.cine #projList, body.cine #cineList { display: none !important; }
+  body.cine canvas#c { inset: 50% 0 auto 0; height: var(--cine-h, 100%); transform: translateY(-50%); cursor: default; }
+  #cineList { position: fixed; right: 10px; bottom: 56px; width: min(250px, calc(100vw - 20px)); background: #fffbf2; border: 1px solid rgba(42, 36, 51, .14); border-radius: 14px; padding: 6px; box-shadow: 0 8px 28px rgba(42, 36, 51, .2); z-index: 3; }
+  #cineList button { display: block; width: 100%; text-align: left; border-radius: 9px; padding: 9px 10px; line-height: 1.2; }
+  #cineList button span { display: block; font-size: 11.5px; opacity: .62; margin-top: 3px; }
+  #cineList button:disabled { opacity: .48; cursor: default; background: transparent; }
+  #cineFade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .6s; z-index: 6; }
+  #cineFade.on { opacity: 1; }
+  #cineTip { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); font-size: 12.5px; letter-spacing: .04em; color: rgba(255, 248, 234, .82); white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 1s; z-index: 4; }
+  body.cine #cineTip.on { opacity: 1; }
   #hint { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); font-size: 12.5px; background: rgba(255, 251, 242, .74); padding: 6px 12px; border-radius: 999px; white-space: nowrap; transition: opacity .8s; pointer-events: none; }
   #hint.off { opacity: 0; }
   #hint .t { display: none; }
@@ -53,8 +79,8 @@
   #look b { position: absolute; left: 0; right: 0; top: 5px; text-align: center; font: 500 11px/1 "IBM Plex Sans", sans-serif; color: rgba(42, 36, 51, .7); pointer-events: none; }
   @media (pointer: coarse), (max-width: 700px) {
     #stick, #bRun, #look { display: block; } #acts { bottom: 196px; } #tools { bottom: 148px; }
-    #proj { top: 54px; } #projList { top: 104px; }
-    #hint { bottom: auto; top: 104px; font-size: 12px; } #hint .k { display: none; } #hint .t { display: inline; }
+    #projList { top: 62px; max-height: calc(100dvh - 280px); } #cineList { bottom: 204px; }
+    #hint { bottom: auto; top: 62px; font-size: 12px; } #hint .k { display: none; } #hint .t { display: inline; }
     button { padding: 12px 15px; font-size: 14px; }
   }
 </style>
@@ -67,25 +93,31 @@
 <body>
 <canvas id="c" aria-label="Live 3D scene of the house and granary"></canvas>
 <div id="load">Drawing the finca …</div>
-<div id="styles" class="bar" role="group" aria-label="Style">
-  <button data-s="0" aria-pressed="false">Ink</button>
-  <button data-s="1" aria-pressed="false">Pastel</button>
-  <button data-s="2" aria-pressed="false">Painted</button>
-  <button data-s="3" aria-pressed="false">Realistic</button>
+<div id="proj" class="bar"><button id="bProj" aria-expanded="false" aria-controls="projList"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Settings</button></div>
+<div id="projList" hidden>
+<h2>Style</h2>
+<div id="styles" class="seg" role="group" aria-label="Style">
+  <button data-s="0" aria-pressed="false"><i></i>Ink</button>
+  <button data-s="1" aria-pressed="false"><i></i>Pastel</button>
+  <button data-s="2" aria-pressed="false"><i></i>Painted</button>
+  <button data-s="3" aria-pressed="false"><i></i>Realistic</button>
 </div>
-<div id="detail" class="bar" role="group" aria-label="Detail">
+<h2>Detail</h2>
+<div id="detail" class="seg" role="group" aria-label="Detail">
   <button data-d="simple" aria-pressed="true">Simple</button>
   <button data-d="fine" aria-pressed="false">Detailed</button>
 </div>
-<div id="proj" class="bar"><button id="bProj" aria-expanded="false" aria-controls="projList">Projects</button></div>
-<div id="projList" hidden><h2>Projects</h2><div class="pj"><b>Dig out round the house, dry-stone wall &amp; bridge</b><span>From the road, round the back of the house and along the north side, the slope is dug down to the ground floor; a new dry-stone wall holds the bank and a timber bridge leads from the attic door to the top of the wall.</span><div class="pjb"><button data-on="back" aria-pressed="false">Off</button><button data-p="back">Timelapse &#9654;</button></div></div><div class="pj"><b>Sauna, vaulted cellar &amp; pond</b><span>The outbuilding comes down, two stone barrel vaults are built in the pit, earth goes over them, the outbuilding goes back up, then the pond.</span><div class="pjb"><button data-on="sauna" aria-pressed="false">Off</button><button data-p="sauna">Timelapse &#9654;</button></div></div></div>
+<p id="lookNote" hidden></p>
+<div id="projSec"><h2>Projects</h2><div class="pj"><b>Dig out round the house, dry-stone wall &amp; bridge</b><span>From the road, round the back of the house and along the north side, the slope is dug down to the ground floor; a new dry-stone wall holds the bank and a timber bridge leads from the attic door to the top of the wall.</span><div class="pjb"><button data-on="back" aria-pressed="false">Off</button><button data-p="back">Timelapse &#9654;</button></div></div><div class="pj"><b>Sauna, vaulted cellar &amp; pond</b><span>The outbuilding comes down, two stone barrel vaults are built in the pit, earth goes over them, the outbuilding goes back up, then the pond.</span><div class="pjb"><button data-on="sauna" aria-pressed="false">Off</button><button data-p="sauna">Timelapse &#9654;</button></div></div></div></div>
 <div id="tl" hidden><div id="tlCap"><b id="tlPh">Today</b><span id="tlWk"></span><i id="tlNote" hidden>Built in the Simple look · yours returns when you close</i></div>
   <div class="bar"><input id="tlBar" type="range" min="0" max="1000" value="0" aria-label="Build progress"><button id="tlPlay" aria-pressed="false">Construct &#9654;</button><button id="tlX" aria-label="Close timelapse">&#10005;</button></div></div>
-<div id="tools" class="bar"><button id="bRun" aria-pressed="false">Run</button><button id="bZoom">Zoom out</button></div>
+<div id="tools" class="bar"><button id="bRun" aria-pressed="false">Run</button><button id="bZoom">Zoom out</button><button id="bCine" aria-expanded="false">Cinematic &#9654;</button></div>
+<div id="cineList" hidden></div>
 <div id="acts" class="bar" role="group" aria-label="Jabalí"><button id="bCar" hidden>Drive</button><button id="bSit">Sit</button><button id="bRoll">Roll</button></div>
 <div id="hint"><span class="k">W A S D to walk · Shift to run · arrow keys or drag to look · wheel to zoom · C to sit · R to roll · E to drive</span><span class="t">Left stick to walk · right stick to turn · pinch to zoom</span></div>
 <div id="stick" aria-hidden="true"><i></i></div>
 <div id="look" aria-hidden="true"><b>turn · look</b><i></i></div>
+<div id="cineFade"></div><div id="cineTip">Tap or press Esc to return</div>
 <div id="err"></div>
 
 <script type="module">
@@ -604,11 +636,13 @@ const SOLIDS = D.envs.map(e => [e[0], e[1], e[2], e[3]]), SOLIDS0 = SOLIDS;     
 // washing line with wetsuits
 const LINE = { a: [HX - 1.6, 0, HZ + 2.9], b: [HX - 7.4, 0, HZ + 4.9] };
 { for (const p of [LINE.a, LINE.b]) p[1] = hAt(p[0], p[2]);
-  const dx = LINE.b[0] - LINE.a[0], dz = LINE.b[2] - LINE.a[2], l = Math.hypot(dx, dz), nx = -dz / l * 0.35, nz = dx / l * 0.35; LINE.top = Math.max(LINE.a[1], LINE.b[1]) + 2.1;
-  // the line hangs level, a man's reach above the higher foot: the post on the lower ground is as much longer as the ground falls
-  for (const p of [LINE.a, LINE.b]) { const tall = LINE.top - p[1] > 2.6; B.cyl('oldwood', [p[0], p[1] - 0.2, p[2]], [p[0], LINE.top + 0.05, p[2]], tall ? 0.06 : 0.045, 0.04, 6); }
-  for (const p of [LINE.a, LINE.b]) B.cyl('oldwood', [p[0] - nx, LINE.top, p[2] - nz], [p[0] + nx, LINE.top, p[2] + nz], 0.03, 0.03, 5);
-  B.cyl('dark', [LINE.a[0], LINE.top + 0.02, LINE.a[2]], [LINE.b[0], LINE.top + 0.02, LINE.b[2]], 0.008, 0.008, 4); }
+  const dx = LINE.b[0] - LINE.a[0], dz = LINE.b[2] - LINE.a[2], l = Math.hypot(dx, dz), nx = -dz / l * 0.35, nz = dx / l * 0.35;
+  // both posts stand as high above their own foot, so the line runs with the ground, parallel to it; topAt(k): its height at k (0 at a, 1 at b)
+  for (const p of [LINE.a, LINE.b]) p.top = p[1] + 2.1;
+  LINE.topAt = k => LINE.a.top + (LINE.b.top - LINE.a.top) * k;
+  for (const p of [LINE.a, LINE.b]) B.cyl('oldwood', [p[0], p[1] - 0.2, p[2]], [p[0], p.top + 0.05, p[2]], 0.045, 0.04, 6);
+  for (const p of [LINE.a, LINE.b]) B.cyl('oldwood', [p[0] - nx, p.top, p[2] - nz], [p[0] + nx, p.top, p[2] + nz], 0.03, 0.03, 5);
+  B.cyl('dark', [LINE.a[0], LINE.a.top + 0.02, LINE.a[2]], [LINE.b[0], LINE.b.top + 0.02, LINE.b[2]], 0.008, 0.008, 4); }
 // dance deck with a sail
 { const dx0 = IT.deck[0] - 3, dx1 = IT.deck[0] + 3, dz0 = IT.deck[1] - 2, dz1 = IT.deck[1] + 2, dg = Math.max(hAt(dx0, dz0), hAt(dx1, dz0), hAt(dx0, dz1), hAt(dx1, dz1), hAt(IT.deck[0], IT.deck[1])) + 0.12;
   for (let x = dx0; x < dx1 - 0.01; x += 0.25) B.box('wood', x + 0.008, x + 0.242, dg - 0.06, dg, dz0, dz1);
@@ -919,7 +953,7 @@ function moveGulls(t) { for (const u of GULLS) { const a = u.ph + t * u.sp, x = 
 const SUITS = [];
 { const sh = new THREE.Shape(); [[-0.2, 0], [-0.5, -0.5], [-0.4, -0.56], [-0.2, -0.3], [-0.19, -0.85], [-0.22, -1.5], [-0.07, -1.5], [0, -0.92], [0.07, -1.5], [0.22, -1.5], [0.19, -0.85], [0.2, -0.3], [0.4, -0.56], [0.5, -0.5], [0.2, 0], [0.07, 0.05], [-0.07, 0.05]].forEach((p, i) => i ? sh.lineTo(p[0], p[1]) : sh.moveTo(p[0], p[1]));
   const g = new THREE.ShapeGeometry(sh), ang = Math.atan2(-(LINE.b[2] - LINE.a[2]), LINE.b[0] - LINE.a[0]);
-  [['suitA', 0.22], ['suitB', 0.42], ['suitA', 0.6], ['suitC', 0.8]].forEach(([key, k], i) => { const piv = new THREE.Group(); piv.position.set(LINE.a[0] + (LINE.b[0] - LINE.a[0]) * k, LINE.top, LINE.a[2] + (LINE.b[2] - LINE.a[2]) * k); piv.rotation.y = ang; const m = reg(new THREE.Mesh(g, M(key))); piv.add(m); world.add(piv); SUITS.push({ m, ph: i * 1.7 }); }); }
+  [['suitA', 0.22], ['suitB', 0.42], ['suitA', 0.6], ['suitC', 0.8]].forEach(([key, k], i) => { const piv = new THREE.Group(); piv.position.set(LINE.a[0] + (LINE.b[0] - LINE.a[0]) * k, LINE.topAt(k), LINE.a[2] + (LINE.b[2] - LINE.a[2]) * k); piv.rotation.y = ang; const m = reg(new THREE.Mesh(g, M(key))); piv.add(m); world.add(piv); SUITS.push({ m, ph: i * 1.7 }); }); }
 
 // ------------------------------------------------------------------ the new design (switchable): sauna vault, pond, waterfall, platform, footbridge
 // heights: today's outbuilding floor is -1.20, so the sketch's "-2.85 water" is -4.05 here
@@ -1591,23 +1625,36 @@ function showLook() {
   document.querySelectorAll('#detail button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.d === detailOf(LOOK))));
   $('#tlNote').hidden = !TLLOOK;
 }
-let lookBusy = Promise.resolve();
+let lookBusy = Promise.resolve(), lookSeq = 0;
+// two frames later the browser has drawn what changed before the first one
+const nextPaint = () => new Promise(r => { requestAnimationFrame(() => requestAnimationFrame(r)); setTimeout(r, 150); });      // (a hidden page draws no frames)
+function lookMark(on) {
+  document.querySelectorAll('#styles button, #detail button').forEach(b => b.classList.remove('building'));
+  document.body.classList.toggle('busy', on); const n = $('#lookNote'); n.hidden = !on; if (!on) return;
+  const st = document.querySelector(`#styles [data-s="${LOOK.s}"]`), dt = document.querySelector(`#detail [data-d="${detailOf(LOOK)}"]`);
+  st.classList.add('building'); dt.classList.add('building');
+  n.textContent = `Building ${st.textContent} · ${dt.textContent} …`;
+}
 function setLook(s, d) {
   d ??= (TLLOOK || LOOK).d;
   if (inTL()) {      // while a timelapse plays: a look that needs the library waits until it closes, and its drawn, simple form shows now
     if (s === 3 || detailOf({ s, d }) === 'fine') { TLLOOK = { s, d }; s = s === 3 ? SI : s; d = 'auto'; } else TLLOOK = null;
   }
   LOOK = { s, d }; showLook();
+  LIB.mod?.cancel();      // a build still under way for an earlier choice is dropped: this one starts as soon as it has stopped
+  const my = ++lookSeq;
   return lookBusy = lookBusy.then(async () => {
+    if (my !== lookSeq) return;      // chosen over again while it waited its turn
+    // the choice is drawn first, with a spinner on it: everything after this holds the page up until it is done
+    const want0 = s === 3 || detailOf(LOOK) === 'fine', heavy = want0 || LIB.on;
+    if (heavy) { lookMark(true); await nextPaint(); }
     applyStyle(Math.min(s, 2));         // the walkthrough's own style; under Realistic its painted colours (the library's Realistic style starts from them)
     const want = s === 3 || detailOf(LOOK) === 'fine';
     if (want || LIB.on) {
-      document.body.classList.add('busy');
       try { LIB.mod ||= await import('./library.js'); await LIB.mod.set(WT, LOOK.s, detailOf(LOOK), want); }
       catch (e) { const b = $('#err'); b.style.display = 'block'; b.textContent += 'Realistic / Detailed could not load the object library (lib/): ' + e.message + '\n'; LOOK = { s: Math.min(s, 2), d: 'auto' }; }
-      document.body.classList.remove('busy');
     }
-    showLook(); writeHash();
+    lookMark(false); showLook(); writeHash();
   });
 }
 let SI = 0;
@@ -1627,7 +1674,6 @@ function applyStyle(si) {
   const u = skyMat.uniforms; u.cTop.value.set(S.sky[0]); u.cMid.value.set(S.sky[1]); u.cHor.value.set(S.sky[2]); u.cSun.value.set(S.sunC); u.sunDir.value.set(...S.sun).normalize(); u.bands.value = S.bands;
   const p = postMat.uniforms, P = S.post; p.mode.value = P.mode; p.inkCol.value.copy(srgb(P.ink)); p.paperCol.value.copy(srgb(P.paper)); p.aoCol.value.copy(srgb(P.ao)); p.lineA.value = P.lineA; p.lineW.value = P.lineW; p.aoA.value = P.aoA; p.grain.value = P.grain; p.vig.value = P.vig;
   grassU.uFlat.value = si === 0 ? 1 : 0; waterMat.uniforms.uCol.value.set(PAL.water[si]); riverMat.uniforms.uFlat.value = si === 0 ? 1 : 0;
-  document.querySelectorAll('#styles button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.s === si)));
   recolorNew(si);
   writeHash();
 }
@@ -1636,7 +1682,7 @@ function applyStyle(si) {
 const cam = { yaw: 0.62, pitch: 0.25, dist: 15, tDist: 15 };
 let FOV0 = 46;
 const keys = new Set(); let stickV = [0, 0], lookV = [0, 0], fpOn = false, GLASSM = null;
-addEventListener('keydown', e => { if (e.target.tagName === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return; keys.add(e.key.toLowerCase()); if ('1234'.includes(e.key)) setLook(+e.key - 1); if ((e.key === 'r' || e.key === 'R') && !e.repeat) rollBoar(); if ((e.key === 'c' || e.key === 'C') && !e.repeat) sitBoar(); if ((e.key === 'e' || e.key === 'E') && !e.repeat) toggleCar(); if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault(); });
+addEventListener('keydown', e => { if (CINE.on || (e.target.tagName === 'BUTTON' && (e.key === ' ' || e.key === 'Enter'))) return; keys.add(e.key.toLowerCase()); if ('1234'.includes(e.key)) setLook(+e.key - 1); if ((e.key === 'r' || e.key === 'R') && !e.repeat) rollBoar(); if ((e.key === 'c' || e.key === 'C') && !e.repeat) sitBoar(); if ((e.key === 'e' || e.key === 'E') && !e.repeat) toggleCar(); if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault(); });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());
 const ptrs = new Map(); let pinch = 0;
 canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; });
@@ -1815,19 +1861,162 @@ function tlClose() {
   if (TLLOOK) { const L = TLLOOK; TLLOOK = null; setLook(L.s, L.d); } else showLook();
 }
 function listOpen(on) { $('#projList').hidden = !on; $('#bProj').setAttribute('aria-expanded', String(on)); }
-$('#bProj').onclick = () => listOpen($('#projList').hidden);
+$('#bProj').onclick = () => { cineMenu(false); listOpen($('#projList').hidden); };
 document.querySelectorAll('#projList [data-p]').forEach(b => b.onclick = () => tlOpen(b.dataset.p));
 document.querySelectorAll('#projList [data-on]').forEach(b => b.onclick = () => setProj(b.dataset.on === 'sauna' ? !NEW : NEW, b.dataset.on === 'back' ? !BACKON : BACKON));
 $('#tlPlay').onclick = () => { if (TL.dir > 0) return tlPlay(0); if (TL.t >= 1) TL.t = 0; tlPlay(1); };
 $('#tlBar').oninput = e => { tlPlay(0); TL.t = +e.target.value / 1000; };
 $('#tlX').onclick = tlClose;
-addEventListener('keydown', e => { if (e.key === 'Escape') { if (TL.on) tlClose(); else listOpen(false); } });
-canvas.addEventListener('pointerdown', () => listOpen(false));
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (CINE.on) cineStop(); else if (TL.on) tlClose(); else { listOpen(false); cineMenu(false); } } });
+canvas.addEventListener('pointerdown', () => { listOpen(false); cineMenu(false); });
+
+// ------------------------------------------------------------------ cinematic: a film shot of the finca as it stands now
+// The Cinematic button plays shots over the site with the projects that are switched on, in the look that is set: a low sun
+// placed for each shot, haze, and a film pass over the finished picture (focus, glare, grade, grain). The canvas takes the
+// wide film format on a wide screen. The shots follow one another through black; a tap or Esc ends it, and so does the end
+// of the last shot.
+// A shot: eye [x, z, metres above the ground] and at [x, z, metres above the ground there] as curves through three points
+// (with abs: heights above sea level as the site has them, for a shot over water or into a building),
+// focus [from, to] in metres (pulled from the first to the second while it plays; 'at': on what the camera looks at),
+// lens the angle of view, sun the direction
+// to the sun, open how wide the lens is open (2.2 if not given; less blurs less, for a room);
+// sunTall and lensTall are those for an upright screen, which sees less to the sides. need: the shot is only
+// played while this holds (a project's shot needs its project switched on; why says so in the chooser). label: its name there.
+const SHOTS = [
+  { name: 'meadow', label: 'Meadow toward the house', dur: 26, sun: [-0.31, 0.2, -0.95], sunTall: [-0.15, 0.2, -0.95], lens: 36, lensTall: 50, focus: [3.2, 34],        // low through the meadow toward the house, against the sun
+    eye: [[11.8, 66.5, 0.34], [10.8, 60.5, 0.48], [9.8, 54.5, 1.35]], at: [[9.6, 42, 0.9], [9.2, 24, 2.6], [9.6, 17, 3.4]] },
+  { name: 'pond', label: 'Over the pond to the sauna', why: 'Switch on the sauna project first', need: () => NEW, abs: true, dur: 24, sun: [-0.8, 0.3, 0.52], lens: 40, lensTall: 54, focus: [2.5, 'at'],        // from the far bank over the pond's water to the sauna's arch
+    eye: [[37.6, 15.2, -3.72], [33.0, 16.6, -3.8], [28.6, 16.73, -2.9]], at: [[30, 16.4, -3.6], [27, 16.73, -3.0], [26.4, 16.73, -2.75]] },
+  { name: 'sauna', label: 'Inside the sauna', why: 'Switch on the sauna project first', need: () => NEW, abs: true, dur: 16, sun: [0.93, 0.26, 0.25], lens: 52, lensTall: 62, focus: ['at', 'at'], open: 1.0,        // inside the sauna: along the benches to the stove, the pond outside the arch
+    eye: [[22.5, 17.0, -2.55], [23.2, 16.9, -2.6], [24.0, 16.7, -2.7]], at: [[25.8, 15.9, -3.1], [25.8, 15.8, -3.1], [25.9, 15.75, -3.05]] },
+];
+const CINE = { on: false, busy: false, quit: false, pause: false, sky: 0.6, t: 0, list: SHOTS, k: 0, shot: SHOTS[0], sun: SHOTS[0].sun, c: [9, 30], focus: 8, was: null };      // pause: holds the shot still (for trying things out)
+const cineH = () => innerWidth / innerHeight > 1.6 ? Math.min(innerHeight, Math.round(innerWidth / 2.39)) : innerHeight;      // the wide format, where the screen is wide
+const _ce = V3(), _ca = V3(), _cs = V3(), bez = (P, u, i) => (1 - u) * (1 - u) * P[0][i] + 2 * u * (1 - u) * P[1][i] + u * u * P[2][i];
+const smoothH = (x, z) => (hAt(x, z) * 2 + hAt(x + 1.5, z) + hAt(x - 1.5, z) + hAt(x, z + 1.5) + hAt(x, z - 1.5)) / 6;      // the ground without its small bumps: the camera glides
+function cineFrame(dt) {
+  const S = CINE.shot; if (!CINE.pause) CINE.t += dt; const u = clamp(CINE.t / S.dur, 0, 1), e = (u + 0.12 * (Math.exp(-u / 0.12) - 1)) / 0.88;      // it starts gently and keeps moving to the end
+  const ex = bez(S.eye, e, 0), ez = bez(S.eye, e, 1), ax = bez(S.at, e, 0), az = bez(S.at, e, 1);
+  _ce.set(ex, (S.abs ? 0 : smoothH(ex, ez)) + bez(S.eye, e, 2), ez); _ca.set(ax, (S.abs ? 0 : smoothH(ax, az)) + bez(S.at, e, 2), az);
+  camera.position.copy(_ce); camera.lookAt(_ca);
+  const fv = innerWidth < innerHeight ? S.lensTall : S.lens; if (camera.fov !== fv || camera.near !== 0.25) { camera.fov = fv; camera.near = 0.25; camera.updateProjectionMatrix(); postMat.uniforms.near.value = 0.25; postMat.uniforms.tanH.value = Math.tan(fv * Math.PI / 360); }
+  const reach = _ca.distanceTo(_ce), far = Math.min(16, reach), d = _ca.sub(_ce).normalize(); CINE.c[0] = ex + d.x * far; CINE.c[1] = ez + d.z * far;      // the shadows' middle: ahead of the camera
+  const f0 = S.focus[0] === 'at' ? reach : S.focus[0], f1 = S.focus[1] === 'at' ? reach : S.focus[1]; CINE.focus = f0 + (f1 - f0) * sstep(0.12, 0.62, u);
+  boar.root.visible = true;
+  if (CINE.t >= S.dur - 0.7 && !CINE.busy) { if (CINE.k + 1 < CINE.list.length) cineCut(); else cineStop(); }
+}
+// the light of the shot: the sun low and warm where the shot wants it, and haze up to the horizon
+function cineMood(on) {
+  const u = skyMat.uniforms, f = scene.fog;
+  if (on) {
+    const w = CINE.was ||= { sunC: sun.color.clone(), sunI: sun.intensity, fogC: f.color.clone(), fogN: f.near, fogF: f.far, cSun: u.cSun.value.clone(), yaw: cam.yaw, pitch: cam.pitch, tDist: cam.tDist };      // (kept from the first shot on)
+    sun.color.copy(w.sunC).lerp(_c.set('#ffb46e'), 0.5); u.cSun.value.copy(sun.color); u.sunDir.value.set(...CINE.sun).normalize();
+    if (LIB.sty) f.color.copy(w.fogC).multiplyScalar(CINE.sky); else f.color.copy(u.cHor.value).lerp(sun.color, 0.12);      // the haze has the colour of the sky at the horizon (Realistic: its sky, shown darker so that the sun stands out)
+    f.near = 1; f.far = LIB.sty ? 240 : 300;
+  } else if (CINE.was) {
+    const w = CINE.was; CINE.was = null; sun.color.copy(w.sunC); sun.intensity = w.sunI; f.color.copy(w.fogC); f.near = w.fogN; f.far = w.fogF;
+    u.cSun.value.copy(w.cSun); u.sunDir.value.set(...STY[SI].sun).normalize(); cam.yaw = w.yaw; cam.pitch = w.pitch; cam.tDist = w.tDist;
+  }
+  if (LIB.on) LIB.mod.mood(on ? { sun: CINE.sun, sky: CINE.sky } : null);
+}
+const waitMs = ms => new Promise(r => setTimeout(r, ms));
+// the shot with this number in the list becomes the one that plays: its sun, its light, from its start
+function cineShot(k) { CINE.k = k; CINE.shot = CINE.list[k]; CINE.sun = innerWidth < innerHeight && CINE.shot.sunTall || CINE.shot.sun; CINE.t = -0.5; cineMood(true); fpsFrom = time + 3; }
+const cineFree = () => { CINE.busy = false; if (CINE.quit) { CINE.quit = false; cineStop(); } };      // a tap during a fade is acted on when the fade is over
+// only: one shot by its name, for trying it out; otherwise every shot whose project is switched on
+async function cineStart(only) {
+  if (CINE.on || CINE.busy || TL.on || TL.opening) return; CINE.busy = true; CINE.quit = false;
+  await lookBusy; $('#cineFade').classList.add('on'); await waitMs(650);
+  CINE.list = only ? SHOTS.filter(s => s.name === only) : SHOTS.filter(s => !s.need || s.need()); if (!CINE.list.length) CINE.list = [SHOTS[0]];
+  CINE.on = true; listOpen(false); cineShot(0);
+  document.body.classList.add('cine'); document.documentElement.style.setProperty('--cine-h', cineH() + 'px'); sizeDirty = true;
+  await waitMs(450);      // the first frames are drawn under black: the film pass compiles there
+  $('#cineFade').classList.remove('on'); const tip = $('#cineTip'); tip.classList.add('on'); setTimeout(() => tip.classList.remove('on'), 4200); cineFree();
+}
+async function cineCut() {
+  if (CINE.busy) return; CINE.busy = true;
+  $('#cineFade').classList.add('on'); await waitMs(650);
+  if (!CINE.quit) { cineShot(CINE.k + 1); await waitMs(350); $('#cineFade').classList.remove('on'); }
+  cineFree();
+}
+async function cineStop() {
+  if (!CINE.on) return; if (CINE.busy) { CINE.quit = true; return; } CINE.busy = true;
+  $('#cineFade').classList.add('on'); await waitMs(650);
+  CINE.on = false; cineMood(false); document.body.classList.remove('cine'); $('#cineTip').classList.remove('on'); sizeDirty = true; fpsFrom = time + 3;
+  await waitMs(250);
+  $('#cineFade').classList.remove('on'); CINE.busy = CINE.quit = false;
+}
+// The chooser above the button: the whole film, or one shot by itself. A shot whose project is switched off is listed,
+// greyed, with what it needs. It is written afresh each time it opens, so it follows the projects.
+function cineMenu(on) {
+  const m = $('#cineList'); $('#bCine').setAttribute('aria-expanded', String(on)); m.hidden = !on; if (!on) return;
+  listOpen(false); const ok = s => !s.need || s.need(), all = SHOTS.filter(ok);
+  m.innerHTML = '<h2>Cinematic</h2>' + (all.length > 1 ? `<button data-shot=""><b>All shots</b><span>${all.length} shots, ${all.reduce((a, s) => a + s.dur, 0)} seconds</span></button>` : '')
+    + SHOTS.map(s => `<button data-shot="${s.name}"${ok(s) ? '' : ' disabled'}><b>${s.label}</b><span>${ok(s) ? s.dur + ' seconds' : s.why}</span></button>`).join('');
+  m.querySelectorAll('button').forEach(b => b.onclick = () => { cineMenu(false); cineStart(b.dataset.shot); });
+}
+$('#bCine').onclick = () => cineMenu($('#cineList').hidden);
+addEventListener('pointerdown', () => { if (CINE.on) cineStop(); });
+addEventListener('resize', () => { if (CINE.on) document.documentElement.style.setProperty('--cine-h', cineH() + 'px'); });
+// The film pass. It works on the finished picture, whichever renderer drew it: the canvas is copied into a texture and drawn
+// back through this shader, with the depth of the scene's own buffer for the focus and for what hides the sun.
+let cineTex = new THREE.FramebufferTexture(2, 2); cineTex.minFilter = cineTex.magFilter = THREE.LinearFilter;
+const cineMat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, defines: { TAPS: LITE ? 8 : 16 },
+  uniforms: { tP: { value: cineTex }, tD: { value: null }, hasD: { value: 0 }, px: { value: new THREE.Vector2() }, near: { value: 0.25 }, far: { value: 7000 }, aspect: { value: 1 }, focus: { value: 8 }, wide: { value: 2.2 }, maxR: { value: 8 },
+    sunUV: { value: new THREE.Vector2() }, sunOn: { value: 0 }, sunCol: { value: V3(1.0, 0.76, 0.46) }, time: { value: 0 }, grain: { value: 0.035 } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+  fragmentShader: `precision highp float;
+    uniform sampler2D tP, tD; uniform vec2 px, sunUV; uniform float hasD, near, far, aspect, focus, wide, maxR, sunOn, time, grain; uniform vec3 sunCol; varying vec2 vUv;
+    float lin(float d){ float z = d * 2.0 - 1.0; return 2.0 * near * far / (far + near - z * (far - near)); }
+    float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    // how far out of focus, as a lens has it: below 0 in front of what is sharp, above 0 behind it (1: the widest blur).
+    // Focused close, all the distance blurs; focused far, only what is right in front of the lens
+    float coc(vec2 uv){ return clamp(wide * (1.0 / focus - 1.0 / lin(texture2D(tD, uv).x)), -1.0, 1.0); }
+    float open(vec2 o){ return step(0.99999, texture2D(tD, clamp(sunUV + o, 0.0, 1.0)).x); }      // (a sun just outside the picture: what stands at the picture's edge there)
+    void main(){
+      vec3 col = texture2D(tP, vUv).rgb;
+      if (hasD > 0.5) {
+        // focus: each pixel gathers from the pixels whose own blur reaches it, so what is sharp stays sharp beside the blur,
+        // and something close and blurred spreads over what lies behind it
+        float c0 = coc(vUv), front = 0.0;
+        for (int i = 0; i < 6; i++) { float a = float(i) * 1.0472 + 0.3; front = max(front, -coc(vUv + vec2(cos(a), sin(a)) * px * maxR * 0.7)); }
+        float r = max(abs(c0), front * 0.85) * maxR;
+        if (r > 0.6) { float w = 1.0, rot = h2(gl_FragCoord.xy) * 6.2832;
+          for (int i = 0; i < TAPS; i++) { float d = sqrt((float(i) + 0.5) / float(TAPS)) * r, a = float(i) * 2.39996 + rot; vec2 u = vUv + vec2(cos(a), sin(a)) * d * px;
+            float k = clamp(abs(coc(u)) * maxR - d + 1.5, 0.0, 1.0); col += texture2D(tP, u).rgb * k; w += k; }
+          col /= w; }
+      }
+      // the sun in the lens: the lit haze round it, and where nothing stands in front, its core, six rays and a streak
+      vec2 q = (vUv - sunUV) * vec2(aspect, 1.0); float d = length(q), ang = atan(q.y, q.x);
+      float vis = hasD > 0.5 ? (open(vec2(0.0)) * 2.0 + open(vec2(0.008, 0.0)) + open(vec2(-0.008, 0.0)) + open(vec2(0.0, 0.012)) + open(vec2(0.0, -0.012))) / 6.0 : 1.0;
+      // the haze is lit along the whole way to what is seen: little of it in front of something close, a wall of a room none
+      float deep = hasD > 0.5 ? 0.12 + 0.88 * smoothstep(1.0, 26.0, lin(texture2D(tD, vUv).x)) : 1.0;
+      float halo = (exp(-d * 1.9) * 0.4 + exp(-d * 8.0) * 0.3 * (0.4 + 0.6 * vis)) * deep;
+      float core = 0.012 / (d * d + 0.012), rays = pow(abs(cos(ang * 3.0 + 0.4)), 48.0) * exp(-d * 4.5) * 0.55, streak = exp(-abs(q.y) * 70.0) * exp(-abs(q.x) * 2.2) * 0.3;
+      vec3 g = sunCol * sunOn * (halo + vis * (core + rays + streak)); col = 1.0 - (1.0 - col) * (1.0 - clamp(g, 0.0, 1.0));
+      // the grade: a little colour out, cool shade and warm light, more contrast, lifted blacks
+      float l = dot(col, vec3(0.299, 0.587, 0.114)); col = mix(vec3(l), col, 0.9);
+      col *= mix(vec3(0.92, 1.0, 1.08), vec3(1.07, 1.0, 0.9), smoothstep(0.12, 0.7, l));
+      col = mix(col, col * col * (3.0 - 2.0 * col), 0.35); col = col * 0.965 + 0.022;
+      vec2 v = vUv - 0.5; col *= 1.0 - dot(v, v) * 0.9;
+      col += (h2(gl_FragCoord.xy + fract(time) * vec2(37.0, 91.0)) - 0.5) * grain;
+      gl_FragColor = vec4(col, 1.0); }` });
+const cineScene = new THREE.Scene(); { const m = new THREE.Mesh(postScene.children[0].geometry, cineMat); m.frustumCulled = false; cineScene.add(m); }
+function cineDraw() {
+  if (cineTex.image.width !== RW || cineTex.image.height !== RH) { cineTex.dispose(); cineTex = new THREE.FramebufferTexture(RW, RH); cineTex.minFilter = cineTex.magFilter = THREE.LinearFilter; cineMat.uniforms.tP.value = cineTex; }
+  renderer.setRenderTarget(null); renderer.copyFramebufferToTexture(cineTex);
+  const u = cineMat.uniforms, dep = LIB.on ? LIB.mod.depth() : rtMain.depthTexture;
+  u.tD.value = dep; u.hasD.value = dep ? 1 : 0; u.px.value.set(1 / RW, 1 / RH); u.near.value = camera.near; u.far.value = camera.far; u.aspect.value = camera.aspect; u.focus.value = CINE.focus; u.wide.value = CINE.shot.open || 2.2; u.maxR.value = RH * 0.013; u.time.value = time;
+  // where the sun stands in the picture
+  _cs.set(...CINE.sun).normalize(); const facing = _cs.dot(camera.getWorldDirection(_ca));
+  _cs.multiplyScalar(1000).add(camera.position).project(camera); u.sunUV.value.set(_cs.x * 0.5 + 0.5, _cs.y * 0.5 + 0.5); u.sunOn.value = sstep(0.1, 0.45, facing);
+  renderer.render(cineScene, postCam);
+}
 
 // ------------------------------------------------------------------ frame
 let scale = 1, fpsT = 0, fpsN = 0, lastT = performance.now(), time = 0, sizeDirty = false, upAt = 0, upWait = 5, fpsFrom = 4;
 const PXMAX = LITE ? 0.72e6 : 1.25e6;      // the most pixels drawn, whatever the screen has
-function resize() { const w = innerWidth, h = innerHeight, k = Math.min(devicePixelRatio || 1, Math.sqrt(PXMAX / (w * h))) * scale; FOV0 = camera.fov = w < h ? 64 : 46; RW = Math.max(2, Math.round(w * k)); RH = Math.max(2, Math.round(h * k));
+function resize() { const w = innerWidth, h = CINE.on ? cineH() : innerHeight, k = Math.min(devicePixelRatio || 1, Math.sqrt(PXMAX / (w * h))) * scale; FOV0 = camera.fov = w < h ? 64 : 46; RW = Math.max(2, Math.round(w * k)); RH = Math.max(2, Math.round(h * k));
   renderer.setPixelRatio(1); if (canvas.width !== RW || canvas.height !== RH) renderer.setSize(RW, RH, false); rtMain.setSize(RW, RH); rtGeo.setSize(RW, RH); camera.aspect = w / h; camera.updateProjectionMatrix();      // (the canvas keeps its size if it has it: setting it empties the canvas)
   const u = postMat.uniforms; u.px.value.set(1 / RW, 1 / RH); u.aspect.value = camera.aspect; u.tanH.value = Math.tan(camera.fov * Math.PI / 360); if (LIB.on) LIB.mod.resize(); }
 addEventListener('resize', () => { sizeDirty = true; });      // sized at the start of the next frame, see frame()
@@ -1843,6 +2032,7 @@ function frame(now) {
     const kt = (keys.has('arrowright') ? 1 : 0) - (keys.has('arrowleft') ? 1 : 0) + lx, kp = (keys.has('arrowdown') ? 1 : 0) - (keys.has('arrowup') ? 1 : 0) + ly;
     if (kt) { cam.yaw -= kt * 2.2 * dt; hideHint(); } if (kp) cam.pitch = clamp(cam.pitch + kp * 1.1 * dt, 0.02, 1.4); }
   let ix = (keys.has('d') || (car && keys.has('arrowright')) ? 1 : 0) - (keys.has('a') || (car && keys.has('arrowleft')) ? 1 : 0) + stickV[0], iy = (keys.has('w') || (car && keys.has('arrowup')) ? 1 : 0) - (keys.has('s') || (car && keys.has('arrowdown')) ? 1 : 0) - stickV[1];
+  if (CINE.on) ix = iy = 0;
   const il = Math.hypot(ix, iy); let sp = 0;
   if (car) { if (il > 0.08) hideHint(); driveCar(dt, ix, iy); } else if (il > 0.08) { ix /= Math.max(1, il); iy /= Math.max(1, il); const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), mx = fx * iy + Math.cos(cam.yaw) * ix, mz = fz * iy - Math.sin(cam.yaw) * ix; sp = (keys.has('shift') || runOn ? 5.6 : 2.4) * Math.min(1, il); hideHint();
     boar.yaw = turnTo(boar.yaw, Math.atan2(-mx, -mz), 1 - Math.exp(-dt * 9)); moveTo(boar, boar.x + mx * sp * dt, boar.z + mz * sp * dt, 0.42); }
@@ -1867,14 +2057,15 @@ function frame(now) {
     const cg = (camera.position.x > TX0 && camera.position.x < TX1 && camera.position.z > TZ0 && camera.position.z < TZ1 ? hAt(camera.position.x, camera.position.z) : farH(camera.position.x, camera.position.z) + 1.5) + 0.85; if (camera.position.y < cg) camera.position.y = cg;
     camera.lookAt(boar.x, ty + 0.25, boar.z); }
   if (TL.on) { boar.root.visible = true; tlFrame(dt); }
+  if (CINE.on) cineFrame(dt);
   sky.position.copy(camera.position);
   // the shadow map follows the jabalí in whole texels of itself, so the shadows' edges keep still while it walks
-  const S = LIB.sty || STY[SI], SD = TL.on ? tlSun(S) : S.sun; { const cx = TL.on ? TL.c[0] : boar.x, cz = TL.on ? TL.c[2] : boar.z, cy = hAt(Math.round(cx / 2) * 2, Math.round(cz / 2) * 2);
+  const S = LIB.sty || STY[SI], SD = CINE.on ? CINE.sun : TL.on ? tlSun(S) : S.sun; { const cx = CINE.on ? CINE.c[0] : TL.on ? TL.c[0] : boar.x, cz = CINE.on ? CINE.c[1] : TL.on ? TL.c[2] : boar.z, cy = hAt(Math.round(cx / 2) * 2, Math.round(cz / 2) * 2);
     const zl = Math.hypot(SD[0], SD[1], SD[2]), zx = SD[0] / zl, zy = SD[1] / zl, zz = SD[2] / zl, xl = Math.hypot(zx, zz) || 1, ax = zz / xl, az = -zx / xl, bx = zy * az, by = zz * ax - zx * az, bz = -zy * ax;
     const tex = 104 / sun.shadow.mapSize.x, a = cx * ax + cz * az, b = cx * bx + cy * by + cz * bz, da = Math.round(a / tex) * tex - a, db = Math.round(b / tex) * tex - b;
     const tx = cx + ax * da + bx * db, ty = cy + by * db, tz = cz + az * da + bz * db; sun.target.position.set(tx, ty, tz); sun.position.set(tx + SD[0] * 150, ty + SD[1] * 150, tz + SD[2] * 150); }
   // the distance blur starts well behind what is looked at
-  SOFT.from = (IN ? 4 : cam.dist) + 16; SOFT.to = SOFT.from + 62; postMat.uniforms.soft.value.set(SOFT.from, SOFT.to, SOFT.radius);
+  SOFT.from = (CINE.on ? CINE.focus + 14 : IN ? 4 : cam.dist) + 16; SOFT.to = SOFT.from + 62; postMat.uniforms.soft.value.set(SOFT.from, SOFT.to, SOFT.radius);
   // life
   grassU.uTime.value = time; grassU.uBoar.value.set(boar.x, 0, boar.z); waterMat.uniforms.uTime.value = time; pondMat.uniforms.uTime.value = time;
   swayFoliage(time); moveClouds(time); moveSmoke(time); moveGulls(time); if (NEW) { moveSmoke2(time); moveSpray(time); }
@@ -1885,6 +2076,7 @@ function frame(now) {
   renderer.shadowMap.autoUpdate = false; for (const o of GEO) { o.mesh.material = o.gm; if (o.mat === GLASSM) o.mesh.visible = false; } camera.layers.set(1); renderer.setRenderTarget(rtGeo); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, camera);
   for (const o of GEO) { o.mesh.material = o.mat; if (o.mat === GLASSM) o.mesh.visible = true; } camera.layers.set(0);
   renderer.setRenderTarget(null); renderer.render(postScene, postCam); }
+  if (CINE.on && !LIB.hold) cineDraw();
   // adaptive resolution
   // slow frames: fewer pixels. Faster again only after a wait that doubles each time it had to step down, so it settles and does not go up and down
   fpsN++; fpsT += dt; if (fpsT > 1.2) { const fps = fpsN / fpsT; fpsN = 0; fpsT = 0; if (time > fpsFrom) {      // not while a look is being built, nor in the first moments after: those frames are slow for another reason
@@ -1892,8 +2084,8 @@ function frame(now) {
     else if (fps > 52 && scale < 1 && time > upAt) { scale = Math.min(1, scale * 1.1); sizeDirty = true; upAt = time + 6; } } }
 }
 const hp = location.hash.slice(1).split('-'), hq = hp[0].split('.'), hs = ['ink', 'soft', 'painted', 'real'].indexOf(hq[0]);
-LOOK.s = Math.max(hs, 0); applyStyle(hs < 0 ? 0 : Math.min(hs, 2)); if (hs === 3 || hq[1]) setLook(hs < 0 ? 0 : hs, ['simple', 'fine'].includes(hq[1]) ? hq[1] : 'auto'); if (hp[1]) setProj(hp[1] === 'new' || hp[1] === 'sauna', hp[1] === 'new' || hp[1] === 'back'); resize(); moveClouds(0); moveSmoke(0);
-globalThis.WT = { THREE, scene, world, camera, renderer, sun, hemi, sky, cloudMesh, LIB, LITE, SOFT, HOUSEG, OLDG, NEWG, OLDBK, BACKG, resize, boar, cam, setProj, setLook, BUSHES, FOL, EUCG, EUCS, get NEW() { return NEW; }, get BACKON() { return BACKON; } };
+LOOK.s = Math.max(hs, 0); applyStyle(hs < 0 ? 0 : Math.min(hs, 2)); showLook(); if (hs === 3 || hq[1]) setLook(hs < 0 ? 0 : hs, ['simple', 'fine'].includes(hq[1]) ? hq[1] : 'auto'); if (hp[1]) setProj(hp[1] === 'new' || hp[1] === 'sauna', hp[1] === 'new' || hp[1] === 'back'); resize(); moveClouds(0); moveSmoke(0);
+globalThis.WT = { THREE, scene, world, camera, renderer, sun, hemi, sky, cloudMesh, LIB, LITE, SOFT, CINE, SHOTS, cineStart, cineStop, HOUSEG, OLDG, NEWG, OLDBK, BACKG, resize, boar, cam, setProj, setLook, BUSHES, FOL, EUCG, EUCS, get NEW() { return NEW; }, get BACKON() { return BACKON; } };
 $('#load').remove(); requestAnimationFrame(frame);
 </script>
 </body>
