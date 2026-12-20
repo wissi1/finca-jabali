@@ -114,7 +114,7 @@
 <div id="tools" class="bar"><button id="bRun" aria-pressed="false">Run</button><button id="bZoom">Zoom out</button><button id="bCine" aria-expanded="false">Cinematic &#9654;</button></div>
 <div id="cineList" hidden></div>
 <div id="acts" class="bar" role="group" aria-label="Jabalí"><button id="bCar" hidden>Drive</button><button id="bSit">Sit</button><button id="bRoll">Roll</button></div>
-<div id="hint"><span class="k">W A S D to walk · Shift to run · arrow keys or drag to look · wheel to zoom · C to sit · R to roll · E to drive · H or Shift H for a shot from here, low or high</span><span class="t">Left stick to walk · right stick to turn · pinch to zoom</span></div>
+<div id="hint"><span class="k">W A S D to walk · Shift to run · arrow keys or drag to look · wheel to zoom · C to sit · R to roll · E to drive · H, Shift H or G for a shot from here: low, high or from the camera</span><span class="t">Left stick to walk · right stick to turn · pinch to zoom</span></div>
 <div id="stick" aria-hidden="true"><i></i></div>
 <div id="look" aria-hidden="true"><b>turn · look</b><i></i></div>
 <div id="cineFade"></div><div id="cineTip">Tap or press Esc to return</div>
@@ -1682,7 +1682,7 @@ function applyStyle(si) {
 const cam = { yaw: 0.62, pitch: 0.25, dist: 15, tDist: 15 };
 let FOV0 = 46;
 const keys = new Set(); let stickV = [0, 0], lookV = [0, 0], fpOn = false, GLASSM = null;
-addEventListener('keydown', e => { if (CINE.on || (e.target.tagName === 'BUTTON' && (e.key === ' ' || e.key === 'Enter'))) return; keys.add(e.key.toLowerCase()); if ('1234'.includes(e.key)) setLook(+e.key - 1); if ((e.key === 'r' || e.key === 'R') && !e.repeat) rollBoar(); if ((e.key === 'c' || e.key === 'C') && !e.repeat) sitBoar(); if ((e.key === 'e' || e.key === 'E') && !e.repeat) toggleCar(); if ((e.key === 'h' || e.key === 'H') && !e.repeat) { cineMenu(false); cineStart(e.key === 'H' ? 'here-high' : 'here'); } if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault(); });
+addEventListener('keydown', e => { if (CINE.on || (e.target.tagName === 'BUTTON' && (e.key === ' ' || e.key === 'Enter'))) return; keys.add(e.key.toLowerCase()); if ('1234'.includes(e.key)) setLook(+e.key - 1); if ((e.key === 'r' || e.key === 'R') && !e.repeat) rollBoar(); if ((e.key === 'c' || e.key === 'C') && !e.repeat) sitBoar(); if ((e.key === 'e' || e.key === 'E') && !e.repeat) toggleCar(); if ((e.key === 'h' || e.key === 'H') && !e.repeat) { cineMenu(false); cineStart(e.key === 'H' ? 'here-high' : 'here'); } if ((e.key === 'g' || e.key === 'G') && !e.repeat) { cineMenu(false); cineStart('here-cam'); } if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault(); });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());
 const ptrs = new Map(); let pinch = 0;
 canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; });
@@ -1894,8 +1894,8 @@ const SHOTS = [
 // glides past it, ending on the view the way you were looking: low, it starts in the grass and rises; high, it starts above
 // the bushes and comes down. The side and the size of the move are the first of a few tries whose path keeps clear of
 // buildings, trees, the pond and the stream (high: the bushes are below it); if none does, it pushes in from where the
-// camera already is. Indoors, through the jabalí's eyes, the camera pans slowly across the room and edges forward.
-const HERES = { here: { label: 'From here, low', note: 'Up from the grass', key: 'H' }, 'here-high': { label: 'From here, high', note: 'Down from above', key: 'Shift H' } };
+// camera already is (camera: it always does that, from the view you have now). Indoors, through the jabalí's eyes, the camera pans slowly across the room and edges forward.
+const HERES = { here: { label: 'From here, low', note: 'Up from the grass', key: 'H' }, 'here-high': { label: 'From here, high', note: 'Down from above', key: 'Shift H' }, 'here-cam': { label: 'From here, camera', note: 'From the view you have now', key: 'G' } };
 function hereShot(name = 'here') {
   const HERE = { name, label: HERES[name].label }, hi = name === 'here-high';
   const d = camera.getWorldDirection(V3()), fl = Math.hypot(d.x, d.z) || 1, fx = d.x / fl, fz = d.z / fl, sun = s => [fx * 0.85 - s * fz * 0.4, 0.24, fz * 0.85 + s * fx * 0.4];
@@ -1911,7 +1911,7 @@ function hereShot(name = 'here') {
   const T = [boar.x, boar.z], P = (f, s, sd, h) => [T[0] + fx * f - sd * fz * s, T[1] + fz * f + sd * fx * s, h];
   const plant = (x, z, w, hi) => TRUNKS.some(t => !t.hid && !(t.bush && (LIB.on || hi)) && Math.hypot(x - t[0], z - t[1]) < (t.bush ? 2 : t[2]) + w);      // a trunk or a bush there (a bush's leaves reach 2 m from its middle; w: room round it)
   const free = (x, z, hi) => !insideEnv(x, z) && walkable(x, z, 0.45) && !plant(x, z, 0.6, hi) && !(NEW && pondD(x, z) < 0.8) && wadeAt(x, z) <= hAt(x, z) + 0.01;
-  for (const k of [1, 0.7, 0.45]) for (const sd of [1, -1]) {
+  if (name !== 'here-cam') for (const k of [1, 0.7, 0.45]) for (const sd of [1, -1]) {
     const eye = hi ? [P(-6 * k, 3.5 * k, sd, 4.5), P(-2 * k, 2.6 * k, sd, 2.8), P(1.2 * k, 1.6 * k, sd, 1.6)] : [P(-4.5 * k, 3.2 * k, sd, 0.5), P(-1.5 * k, 2.4 * k, sd, 0.9), P(1.2 * k, 1.6 * k, sd, 1.8)];
     let ok = true; for (let i = 0; i <= 16 && ok; i++) { const u = i / 16, x = bez(eye, u, 0), z = bez(eye, u, 1); ok = free(x, z, hi); for (let j = 1; j < 6 && ok; j++) { const lx = x + (T[0] - x) * j / 6, lz = z + (T[1] - z) * j / 6; ok = !insideEnv(lx, lz) && !plant(lx, lz, 0.1, hi); } }      // and nothing between it and the jabalí
     if (ok) return { ...HERE, dur: 18, sun: sun(-sd), lens: 38, lensTall: 52, focus: ['at', 'at'], eye, at: [[T[0], T[1], 0.55], P(7, 0, 1, 1.0), P(30, 0, 1, 2.2)] };
