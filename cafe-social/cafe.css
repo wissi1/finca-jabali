@@ -1,0 +1,80 @@
+:root {
+  --paper: #fbf9f2; --ink: #1b1830; --soft: #57536a; --line: #b9cad3; --green: #23703a;
+  --gas: #f4772b; --water: #2f7fd1; --seat: #d8383c; --wood: #d99b4e; --elec: #d9a400; --game: #8a4fb5; --cup: #148a8a; --box: #8b95a1;
+  --hand: 'Architects Daughter', 'Comic Sans MS', cursive; --out: 0;
+  color-scheme: light; font: 18px/1.5 Barlow, ui-sans-serif, system-ui, sans-serif; color: var(--ink); background: var(--paper);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scrollbar-color: #9a96a8 transparent; }
+body { margin: 0; overflow-x: clip; }
+#c { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100lvh; display: block; touch-action: pan-y; cursor: grab; }
+#c:active { cursor: grabbing; }
+main { position: relative; pointer-events: none; }
+
+section { height: calc(var(--h) * 1vh); padding: 0 clamp(16px, 4vw, 64px); }
+article { position: sticky; top: 50vh; translate: 0 -50%; width: min(380px, 100%); pointer-events: auto; background: var(--paper); border-radius: 3px; padding: 22px 26px 24px; box-shadow: 0 0 26px 14px color-mix(in srgb, var(--paper) calc((1 - var(--out)) * 100%), transparent), 0 calc(var(--out) * 10px) calc(var(--out) * 30px) rgb(10 10 30 / calc(var(--out) * 0.35)); }
+h1, h2 { font-family: var(--hand); font-weight: 400; line-height: 1.12; margin: 0 0 12px; text-wrap: balance; }
+h1 { font-size: clamp(36px, 4.4vw, 54px); }
+h1:lang(de) { font-size: clamp(34px, 3.2vw, 40px); }        /* its longest word has to fit */
+h2 { font-size: 33px; }
+p { margin: 0 0 12px; text-wrap: pretty; }
+article > :last-child { margin-bottom: 0; }
+.note { color: var(--soft); font-size: 16px; }
+a { color: var(--green); }
+dl { display: grid; gap: 4px; margin: 0 0 12px; }
+dl div { display: grid; grid-template-columns: 72px 1fr; }
+dt { color: var(--soft); }
+dd { margin: 0; font-weight: 600; }
+
+#load { list-style: none; margin: 0 0 10px; padding: 0; font-size: 17px; }
+#load li { display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 3px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); opacity: calc(0.38 + 0.62 * var(--on, 0)); }
+#load span { font-variant-numeric: tabular-nums; }
+#sum { font-size: 17px; }
+#sum b { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; margin-right: 4px; }
+#sum b { color: inherit; } .over #sum b { color: #b3262e; }
+#limit { transition: opacity .3s; }
+
+.times { display: flex; gap: 8px; margin: 0 0 14px; }
+.times button { flex: 1; font: inherit; color: inherit; background: transparent; border: 1.5px solid var(--ink); border-radius: 3px; min-height: 44px; cursor: pointer; }
+.times button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+:focus-visible { outline: 3px solid var(--gas); outline-offset: 2px; }
+
+#nav { position: fixed; z-index: 3; top: 0; right: 0; display: flex; background: var(--paper); border-bottom-left-radius: 3px; padding: 0 10px 3px; font-size: 16px; }
+#nav a { color: var(--soft); text-decoration: none; padding: 9px 9px 7px; }
+#nav a:hover { color: var(--ink); }
+#nav button { position: sticky; right: -10px; margin-right: -10px; font: inherit; color: var(--green); background: var(--paper); border: 0; padding: 9px 19px 7px 9px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+#nav a[aria-current] { color: var(--ink); font-weight: 600; }
+#bar { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--green); transform-origin: 0 0; scale: 0 1; }
+
+#wait, #err { position: fixed; z-index: 4; inset: 0; margin: 0; display: grid; place-items: center; background: var(--paper); font: 24px var(--hand); }
+#wait { transition: opacity .6s; }
+#wait.done { opacity: 0; pointer-events: none; }
+#err { inset: auto 16px 16px; padding: 14px 18px; border: 2px solid #b3262e; font: 15px/1.4 ui-monospace, monospace; white-space: pre-wrap; }
+
+/* the plans: laid over the picture by cafe.js, drawn line by line as --p goes from 0 to 1 */
+#sheets { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.sketch { position: absolute; left: 0; top: 0; transform-origin: 0 0; visibility: hidden; overflow: visible; --p: 0; }
+.sketch > * { --k: clamp(0, (var(--p) * 1.3 - var(--i, 0)) / .3, 1); stroke-dasharray: 1 2; stroke-dashoffset: calc(1 - var(--k)); fill: none; stroke: var(--ink); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.sketch .squares { stroke: #4a7d99; stroke-width: .8; stroke-dasharray: none; opacity: calc(min(1, var(--p) * 4) * .26); }
+.sketch .f { fill-opacity: calc(var(--k) * var(--k) * .42); } .sketch .s { fill-opacity: calc(var(--k) * var(--k) * .95); }
+.sketch .t { stroke: var(--green); stroke-width: 2.6; } .sketch .th { stroke: var(--green); stroke-width: 1.5; }
+.sketch .h { stroke-dasharray: none; stroke-width: 1.1; opacity: calc(var(--k) * .5); }
+.sketch .p { stroke: var(--soft); stroke-width: 1.5; } .sketch .d { stroke: var(--soft); stroke-width: 1.1; } .sketch .dot { fill: var(--soft); stroke: none; opacity: var(--k); }
+.gas { fill: var(--gas) !important; } .water { fill: var(--water) !important; } .seat { fill: var(--seat) !important; } .wood { fill: var(--wood) !important; } .elec { fill: var(--elec) !important; } .game { fill: var(--game) !important; } .cup { fill: var(--cup) !important; } .box { fill: var(--box) !important; }
+.sketch .words { stroke: none; opacity: clamp(0, (var(--p) - .72) * 4, 1); }
+.sketch text { font: 15px var(--hand); fill: var(--ink); stroke: var(--paper); stroke-width: 4px; paint-order: stroke; stroke-linejoin: round; }
+
+/* narrow: the picture above, the note below */
+@media (max-width: 860px) {
+  :root { font-size: 17px; }
+  section { padding: 0 12px; display: flex; flex-direction: column; justify-content: flex-end; }
+  article { top: auto; bottom: 14px; translate: none; width: 100%; max-width: 560px; margin-inline: auto; padding: 16px 18px 18px; }
+  h1, h1:lang(de) { font-size: 34px; } h2 { font-size: 27px; margin-bottom: 8px; } p, dl { margin-bottom: 8px; }
+  /* the list would cover the trailer: only the part that is going on now, and the reason or the warning, not both */
+  #load { font-size: 16px; } #load li { display: none; opacity: 1; } #load li.now { display: grid; }
+  section:not(.over) #limit, .over h2 + p { display: none; }
+  .note { font-size: 15px; }
+  #nav { left: 0; overflow-x: auto; scrollbar-width: none; border-radius: 0; }
+  #nav a { padding-inline: 8px; }
+}

@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="de" data-alone>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vom Fahrradanhänger zum Café Social</title>
+<meta name="description" content="Ein selbst gebauter Fahrradanhänger wird beim Scrollen zum Café für acht Gäste: vier Pläne, das Aufladen der Teile, der Aufbau und eine Wiese von Mittag bis Nacht.">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/architects-daughter@5.0.8/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/barlow@5.0.13/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/barlow@5.0.13/600.css">
+<link rel="stylesheet" href="cafe.css">
+<script type="importmap">{"imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+}}</script>
+</head>
+<body>
+<canvas id="c" aria-label="Der Fahrradanhänger und das Café in 3D, bewegt durch das Scrollen"></canvas>
+<div id="sheets" aria-hidden="true"></div>
+<p id="wait" role="status">Der Zeichentisch wird vorbereitet …</p>
+<p id="err" role="alert" hidden></p>
+
+<nav id="nav" aria-label="Schritte">
+  <a href="#trailer">Anhänger</a><a href="#plans">Pläne</a><a href="#parts">Teile</a><a href="#unpacking">Aufbau</a><a href="#meadow">Wiese</a><a href="#evening">Abend</a><a href="#night">Nacht</a>
+  <i id="bar"></i>
+</nav>
+
+<main>
+  <section style="--h:130" data-step="start">
+    <article>
+      <h1>Vom Fahrradanhänger zum Café Social</h1>
+      <p>Ein selbst gebauter Anhänger wird Schritt für Schritt zum Tisch für acht Gäste. Nach unten scrollen baut das Café auf, nach oben scrollen packt es wieder ein.</p>
+    </article>
+  </section>
+
+  <section style="--h:130" id="trailer" data-step="trailer">
+    <article>
+      <h2>Der Anhänger</h2>
+      <p>Grünes Stahlrohr, zwei Nadelholzbretter, 12-Zoll-Räder und ein Bügel, der an der Sattelstütze klemmt.</p>
+      <dl><div><dt>Fläche</dt><dd>87 × 54 cm</dd></div><div><dt>Reling</dt><dd>34 cm über dem Boden</dd></div><div><dt>Gewicht</dt><dd>rund 17 kg</dd></div></dl>
+    </article>
+  </section>
+
+  <section style="--h:170" id="plans" data-step="crates">
+    <article>
+      <h2>Plan: Kisten</h2>
+      <p>Alles steckt in normalen Kisten von 60 × 40 cm. Zwei davon liegen auf der Seite unter den Tischbrettern, und alle sitzen niedrig, wie an einer Garküche.</p>
+      <dl><div><dt>Plätze</dt><dd>6 niedrige Hocker</dd></div><div><dt>Tisch</dt><dd>120 cm lang, 42 cm hoch</dd></div></dl>
+      <p class="note">Am leichtesten und günstigsten, aber niedrige Sitze sind nicht für alle bequem.</p>
+    </article>
+  </section>
+
+  <section style="--h:170" data-step="frame">
+    <article>
+      <h2>Plan: Marktgestell</h2>
+      <p>Ein Gestell aus grünem Rohr wird auf die Eckpfosten gesteckt, und alles hängt daran. Auf 2,1 m ausgezogen ist es ein kleiner Marktstand mit Theke.</p>
+      <dl><div><dt>Plätze</dt><dd>4 Klappstühle</dd></div><div><dt>Tische</dt><dd>zwei mit 60 × 60 cm</dd></div></dl>
+      <p class="note">Am flexibelsten, aber auch am schwersten, und der Wind greift hinein.</p>
+    </article>
+  </section>
+
+  <section style="--h:170" data-step="chest">
+    <article>
+      <h2>Plan: Küchentruhe</h2>
+      <p>Eine Truhe aus Sperrholz sitzt auf der Reling. Ihre seitlichen Ablagen klappen hoch und sind zugleich die Türen, die alle Boxen festhalten. Über den Tisch kommt eine Markise.</p>
+      <dl><div><dt>Plätze</dt><dd>4 Klappstühle</dd></div><div><dt>Tisch</dt><dd>110 cm lang, 74 cm hoch</dd></div></dl>
+      <p class="note">Am schnellsten aufgebaut, aber mit den wenigsten Gästen an einem Tisch.</p>
+    </article>
+  </section>
+
+  <section style="--h:190" data-step="table">
+    <article>
+      <h2>Plan: langer Tisch</h2>
+      <p>Ganz ohne Schrank. Der Anhänger ist der Kopf eines langen gemeinsamen Tisches, der mit jeder eingehängten Platte wächst.</p>
+      <dl><div><dt>Plätze</dt><dd>8 Hocker</dd></div><div><dt>Tisch</dt><dd>353 cm lang, 72 cm hoch</dd></div></dl>
+      <p class="note">Nach diesem Plan geht es hier weiter.</p>
+    </article>
+  </section>
+
+  <section style="--h:380" id="parts" data-step="parts">
+    <article>
+      <h2>Teile aufladen</h2>
+      <p>Schweres kommt zuerst und nach unten. Das Tischgestell kommt darüber, Platten, Hocker und Schirme obendrauf. Zwei Spanngurte von Reling zu Reling halten alles fest.</p>
+      <ul id="load"></ul>
+      <p id="sum"><b></b> mit Anhänger</p>
+      <p class="note" id="limit">Die Pläne rechnen mit höchstens 80 kg. Schirme und Gurte sind geschätzt und liegen darüber, also bleiben zwei Hocker daheim oder werden getragen.</p>
+    </article>
+  </section>
+
+  <section style="--h:190" id="unpacking" data-step="unload">
+    <article>
+      <h2>Abladen</h2>
+      <p>Stützen ausklappen, Keile unter die Räder. Zuerst gehen die Gurte ab, dann kommen Hocker, Sonnenschirme und Tischplatten herunter und zuletzt die zwei Kisten. Sie stehen neben dem Kochplatz.</p>
+    </article>
+  </section>
+
+  <section style="--h:190" data-step="build">
+    <article>
+      <h2>Den Tisch aufbauen</h2>
+      <p>Die erste Platte kommt zurück auf ihr Gestell. Jede weitere wird hinter der vorigen eingehängt und klappt ihre Beine aus. Zwei Kaffeekocher kommen auf die Flammen. Der Deckel des Gaskochers hält den Wind ab, die Menütafel steht zwischen Flammen und Gästen.</p>
+    </article>
+  </section>
+
+  <section style="--h:170" data-step="lay">
+    <article>
+      <h2>Den Tisch decken</h2>
+      <p>Hocker rundherum, ein Becher für jeden Gast, Schach, Karten und die Musikbox. Zwei Stangen tragen die Lichterkette und die Papierfähnchen.</p>
+    </article>
+  </section>
+
+  <section style="--h:200" id="meadow" data-step="meadow">
+    <article>
+      <h2>Hinaus auf die Wiese</h2>
+      <p>Eine gemähte Lichtung unter einer Eiche, mit einem Weg für das Fahrrad. Zwei Lichterketten führen zu den Bäumen.</p>
+    </article>
+  </section>
+
+  <section style="--h:160" data-step="shade">
+    <article>
+      <h2>Schatten am Mittag</h2>
+      <p>Die Sonnenschirme gehen hinter den Gästen auf, einer in allen Farben, der andere mit hellen Feldern dazwischen.</p>
+    </article>
+  </section>
+
+  <section style="--h:200" id="evening" data-step="evening">
+    <article>
+      <h2>Abend</h2>
+      <p>Die Sonne sinkt hinter die Hügel. Die Lichterketten, die Lampions und die Laternen am Weg gehen an.</p>
+    </article>
+  </section>
+
+  <section style="--h:200" id="night" data-step="night">
+    <article>
+      <h2>Nacht</h2>
+      <p>Der Mond geht auf. Die Lampen beleuchten den Tisch, das Gras und von unten die Eiche, und über dem hohen Gras fliegen Glühwürmchen.</p>
+    </article>
+  </section>
+
+  <section style="--h:170" id="end" data-step="end">
+    <article>
+      <h2>Café Social, aufgebaut</h2>
+      <p>Seitlich ziehen zum Umsehen, und das Licht wählen.</p>
+      <div class="times" role="group" aria-label="Tageszeit"><button data-x="0">Tag</button><button data-x="1">Abend</button><button data-x="2">Nacht</button></div>
+    </article>
+  </section>
+</main>
+<script type="module" src="cafe.js"></script>
+</body>
+</html>
